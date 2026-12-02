@@ -45,7 +45,7 @@ export function RoutesTable({
           return (
             <Fragment key={r.route_id}>
               <tr
-                className={cx('cursor-pointer hover:bg-white/5', open && 'bg-accent/10')}
+                className={cx('cursor-pointer hover:bg-hover', open && 'bg-accent/10')}
                 onClick={() => onSelect(open ? null : r.route_id)}
               >
                 <td className="whitespace-nowrap">
@@ -73,7 +73,7 @@ export function RoutesTable({
               </tr>
               {open && (
                 <tr>
-                  <td colSpan={8} className="bg-white/[0.02]">
+                  <td colSpan={8} className="bg-hover/50">
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-muted">

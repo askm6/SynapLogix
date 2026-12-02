@@ -1,4 +1,4 @@
-/** Application shell: glass sidebar with the six screens, top bar with mode badge, theme and language. */
+/** Application shell: Apple-style frosted navigation bar with the screens, mode badge, theme and language. */
 import { useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { Badge, cx } from '@/components/ui';
 import { useI18n, type MessageKey } from '@/i18n';
 import { resetDemoData, USE_MOCKS } from '@/services';
 import { useUi } from './store';
+import { BackendStatus } from './BackendStatus';
 
 const NAV: { to: string; key: MessageKey; icon: typeof Home }[] = [
   { to: '/', key: 'nav.home', icon: Home },
@@ -52,87 +53,101 @@ export function Layout() {
   }, [theme, language]);
 
   return (
-    <div className="flex min-h-full flex-col md:flex-row">
+    <div className="flex min-h-full flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
       >
         {t('app.skip')}
       </a>
-      <aside className="glass sticky top-0 z-40 flex shrink-0 flex-col gap-4 border-0 border-b border-line px-4 py-3 md:h-screen md:w-60 md:border-r md:border-b-0 md:py-5">
-        <div className="flex items-center justify-between">
-          <Logo />
-        </div>
-        <nav
-          aria-label="SynapLogix"
-          className="-mx-1 flex gap-1 overflow-x-auto md:mx-0 md:flex-col md:overflow-visible"
-        >
-          {NAV.map(({ to, key, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                cx(
-                  'flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm transition',
-                  isActive
-                    ? 'bg-accent/15 text-accent-ink shadow-[inset_0_0_0_1px_rgb(58_167_255/0.35)]'
-                    : 'text-muted hover:bg-white/5 hover:text-fg',
-                )
-              }
-            >
-              <Icon className="size-4" aria-hidden />
-              {t(key)}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-2 px-4 pt-4 md:px-8">
-          {USE_MOCKS && (
-            <>
-              <span title={t('topbar.mockHint')}>
-                <Badge tone="warn">{t('topbar.mock')}</Badge>
-              </span>
-              <button
-                onClick={resetDemo}
-                className="glass flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs text-muted hover:text-fg"
-                title={t('topbar.resetHint')}
-              >
-                <RotateCcw className="size-3.5" aria-hidden />
-                {t('topbar.reset')}
-              </button>
-            </>
-          )}
-          <div role="group" aria-label={t('topbar.language')} className="glass flex rounded-xl p-0.5 text-xs">
-            {(['es', 'en'] as const).map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setLanguage(lang)}
-                aria-pressed={language === lang}
-                className={cx(
-                  'rounded-lg px-2.5 py-1 font-medium uppercase transition',
-                  language === lang ? 'bg-accent text-on-accent' : 'text-muted hover:text-fg',
-                )}
-              >
-                {lang}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={toggleTheme}
-            className="glass flex size-8 items-center justify-center rounded-xl text-muted hover:text-fg"
-            aria-label={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
-            title={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
+      {/* Apple-style navigation: one frosted bar floating over the content, sticky at the top. */}
+      <div className="relative z-40 px-3 pt-3 md:px-6 xl:sticky xl:top-0">
+        <header className="glass-strong mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-2 rounded-[22px] px-3 py-2 sm:gap-x-4 sm:px-4 xl:flex-nowrap xl:rounded-full xl:py-1.5 xl:pr-2">
+          <NavLink to="/" aria-label="SynapLogix" className="shrink-0 rounded-full">
+            <Logo className="block h-[33px] sm:h-11" />
+          </NavLink>
+          <nav
+            aria-label="SynapLogix"
+            className="order-last flex w-full flex-wrap justify-center gap-1 border-t border-line pt-2 xl:order-none xl:mx-auto xl:w-auto xl:flex-nowrap xl:gap-0.5 xl:border-0 xl:pt-0"
           >
-            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </button>
+            {NAV.map(({ to, key, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  cx(
+                    'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition',
+                    isActive
+                      ? 'border-glass-edge bg-hover text-fg shadow-[inset_0_1px_0_var(--glass-highlight)] [&_svg]:text-accent-ink'
+                      : 'border-transparent text-muted hover:text-fg',
+                  )
+                }
+              >
+                <Icon className="size-3.5" aria-hidden />
+                {t(key)}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:ml-0">
+            {USE_MOCKS && (
+              <>
+                <span title={t('topbar.mockHint')} className="hidden lg:inline-flex">
+                  <Badge tone="warn">{t('topbar.mock')}</Badge>
+                </span>
+                <button
+                  onClick={resetDemo}
+                  className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted transition hover:bg-hover hover:text-fg"
+                  title={t('topbar.resetHint')}
+                  aria-label={t('topbar.reset')}
+                >
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  <span className="hidden 2xl:inline">{t('topbar.reset')}</span>
+                </button>
+              </>
+            )}
+            <div
+              role="group"
+              aria-label={t('topbar.language')}
+              className="glass-subtle flex rounded-full p-0.5 text-[11px]"
+            >
+              {(['es', 'en'] as const).map((lang) => (
+                <button
+                  key={lang}
+                  onClick={() => setLanguage(lang)}
+                  aria-pressed={language === lang}
+                  className={cx(
+                    'rounded-full px-2.5 py-1 font-semibold uppercase transition',
+                    language === lang ? 'bg-primary text-on-primary' : 'text-muted hover:text-fg',
+                  )}
+                >
+                  {lang}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={toggleTheme}
+              className="glass-subtle flex size-8 items-center justify-center rounded-full text-muted transition hover:text-fg"
+              aria-label={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
+              title={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
+            >
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </button>
+          </div>
         </header>
-        <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-4 pb-12 md:px-8">
-          <Outlet />
-        </main>
       </div>
+
+      <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-2 pb-16 md:px-8">
+        <BackendStatus />
+        <Outlet />
+      </main>
+
+      <footer className="mx-auto w-full max-w-[1400px] px-4 pb-8 text-xs text-muted md:px-8">
+        <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-line pt-4">
+          <span>SynapLogix · Intelligent routes. Smarter Logistics.</span>
+          <span>Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet</span>
+        </div>
+      </footer>
     </div>
   );
 }

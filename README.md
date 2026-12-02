@@ -6,6 +6,10 @@ Delivery planning and route optimization platform for perishable goods.
 
 SynapLogix is being developed for IA DELIVERY SL, a manufacturer of short-shelf-life food products based in Mataró (Barcelona). The company currently outsources its deliveries and wants to bring them in-house with the smallest possible fleet of its own trucks. SynapLogix calculates the minimum number of trucks needed to serve every order across mainland Spain (Portugal and Andorra are out of scope), and guarantees that each order arrives before its most perishable product expires.
 
+**Delivery area: all of mainland Spain.** Andorra and Portugal are not served.
+
+> **Scope change.** The project brief includes deliveries to Portugal and Andorra. The team has decided not to deliver there, so the 18 destinations in Portugal and the one in Andorra (formerly D048-D066) were removed from `data/destinations.csv`. Every result below uses the 47 destinations in mainland Spain.
+
 ## The problem
 
 From a technical point of view, this is a capacitated vehicle routing problem with time windows (CVRPTW):
@@ -41,7 +45,7 @@ The calculation core lives in `backend/synaplogix`:
 
 - **Data model and date rules.** Ready date and expiry date of every order.
 - **Data loading and validation.** A reproducible synthetic scenario generator with a fixed seed.
-- **Distances.** Estimated road distances between the 48 points (Mataró and 47 destinations), computed as the Haversine distance × 1.25. This is the documented fallback for when the OSRM routing service is not available.
+- **Distances.** Estimated road distances between the 48 points (Mataró and 47 destinations in mainland Spain), computed as the Haversine distance × 1.25. This is the documented fallback for when the OSRM routing service is not available.
 - **Clarke-Wright savings algorithm.** Used as the reference solution.
 - **Simulated annealing.** An in-house metaheuristic that improves the reference solution with relocate, swap and 2-opt moves.
 - **Validation and indicators.** An independent validator that checks capacity, expiry and single assignment of every order, a lower bound on the number of trucks, and KPIs: trucks, km, cost, hours, load factor and expiry margin.
@@ -69,7 +73,7 @@ backend/
   measure_coverage.py    line coverage of the calculation core
   app/                   REST API (planned): api, core, optim and db packages
 data/
-  destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047) with GPS coordinates
+  destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047): all of mainland Spain
 docs/                    project documentation (planned)
 frontend/
   src/                   screens, map and simulator, service layer (HTTP and mock), types and texts
@@ -135,4 +139,4 @@ The project report (sections 7.3 to 7.5) still shows an earlier run that also in
 
 ## Creators
 
-Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet
+Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet

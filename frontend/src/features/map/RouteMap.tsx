@@ -1,5 +1,5 @@
 /**
- * Route map (RF-11): Leaflet on OpenStreetMap tiles (no API key). One color per route from Mataró,
+ * Route map (RF-11): Leaflet over a vector base map (BaseMap: OpenFreeMap, no API key). One color per route from Mataró,
  * destinations as small dots, and the trucks of the simulator when a clock is given.
  *
  * Performance: the map draws on a canvas (preferCanvas). Routes, destinations and the depot are a
@@ -7,16 +7,59 @@
  * Leaflet markers moved imperatively on every clock tick, with no React render per frame.
  */
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L, { type LatLngBoundsExpression, type LatLngExpression } from 'leaflet';
 import { useI18n } from '@/i18n';
+import { useUi } from '@/app/store';
+import { ROUTING_ATTRIBUTION } from '@/lib/roads';
+import { BaseMap } from './BaseMap';
 import type { Destination } from '@/types/entities';
 import { routeColor, truckStateAt, type SimClock, type Timeline } from '@/lib/simulation';
 
-const IBERIA: LatLngBoundsExpression = [
+/** Mainland Spain, the delivery area: initial view until the routes are known. */
+const SPAIN: LatLngBoundsExpression = [
   [36.0, -9.5],
   [43.8, 3.4],
 ];
+
+/** Area the map can be panned to: mainland Spain with a generous margin around it. */
+const MAX_BOUNDS: LatLngBoundsExpression = [
+  [30.0, -20.0],
+  [48.5, 12.0],
+];
+
+/**
+ * Wheel zoom only after the map is clicked, and off again when the pointer leaves it, so scrolling the
+ * page never gets stuck on the map. The +/- buttons, double click, pinch and keyboard always work.
+ */
+function WheelZoomOnFocus() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const enable = () => map.scrollWheelZoom.enable();
+    const disable = () => map.scrollWheelZoom.disable();
+    map.on('click', enable);
+    container.addEventListener('focus', enable);
+    container.addEventListener('mouseleave', disable);
+    container.addEventListener('blur', disable);
+    return () => {
+      map.off('click', enable);
+      container.removeEventListener('focus', enable);
+      container.removeEventListener('mouseleave', disable);
+      container.removeEventListener('blur', disable);
+    };
+  }, [map]);
+  return null;
+}
+
+function RoutingAttribution() {
+  const map = useMap();
+  useEffect(() => {
+    map.attributionControl?.addAttribution(ROUTING_ATTRIBUTION);
+    return () => void map.attributionControl?.removeAttribution(ROUTING_ATTRIBUTION);
+  }, [map]);
+  return null;
+}
 
 function FitBounds({ bounds }: { bounds: LatLngBoundsExpression }) {
   const map = useMap();
@@ -28,15 +71,38 @@ function FitBounds({ bounds }: { bounds: LatLngBoundsExpression }) {
 
 interface LayerProps {
   timelines: Timeline[];
+  /** Routes whose road path could not be obtained: drawn dashed between stops, as an approximation. */
+  failed?: ReadonlySet<string>;
   destinations: Destination[];
   selected: string | null;
   onSelect: (routeId: string | null) => void;
 }
 
 /** Routes, visited destinations and the depot. Re-renders only when its props change. */
-const StaticLayers = memo(function StaticLayers({ timelines, destinations, selected, onSelect }: LayerProps) {
+const StaticLayers = memo(function StaticLayers({
+  timelines,
+  failed,
+  destinations,
+  selected,
+  onSelect,
+}: LayerProps) {
   const { t, f } = useI18n();
   const depot = destinations.find((d) => d.destination_id === 'D000');
+  const casing = useUi((s) => s.theme) === 'dark' ? '#000000' : '#ffffff';
+  // Each route is drawn only on its real road path; while that path is loading it is not drawn at all.
+  // Routes whose road could not be obtained are drawn dashed between stops.
+  const paths = useMemo(
+    () =>
+      timelines.flatMap((tl, i) => {
+        const approximate = !tl.road && !!failed?.has(tl.route.route_id);
+        if (!tl.road && !approximate) return [];
+        const positions: LatLngExpression[] = tl.road
+          ? tl.road.legs.flatMap((leg, k) => (k === 0 ? leg : leg.slice(1)))
+          : tl.points.map((p) => [p.lat, p.lon]);
+        return [{ tl, i, positions, approximate }];
+      }),
+    [timelines, failed],
+  );
   const visited = useMemo(() => {
     const ids = new Set(timelines.flatMap((tl) => tl.stops.map((s) => s.destination_id)));
     return destinations.filter((d) => ids.has(d.destination_id) && d.latitude != null && d.longitude != null);
@@ -44,15 +110,38 @@ const StaticLayers = memo(function StaticLayers({ timelines, destinations, selec
 
   return (
     <>
-      {timelines.map((tl, i) => {
+      {/* Outline first, under every route: keeps each line readable over roads, labels and other routes. */}
+      {paths.map(({ tl, positions, approximate }) =>
+        approximate ? null : (
+          <Polyline
+            key={`casing-${tl.route.route_id}`}
+            positions={positions}
+            interactive={false}
+            pathOptions={{
+              color: casing,
+              weight: (selected === tl.route.route_id ? 5 : 3) + 3,
+              opacity: selected !== null && selected !== tl.route.route_id ? 0.1 : 0.55,
+              lineJoin: 'round',
+              lineCap: 'round',
+            }}
+          />
+        ),
+      )}
+      {paths.map(({ tl, i, positions, approximate }) => {
         const isSelected = selected === tl.route.route_id;
         const dimmed = selected !== null && !isSelected;
-        const positions: LatLngExpression[] = tl.route.geometry ?? tl.points.map((p) => [p.lat, p.lon]);
         return (
           <Polyline
             key={tl.route.route_id}
             positions={positions}
-            pathOptions={{ color: routeColor(i), weight: isSelected ? 5 : 3, opacity: dimmed ? 0.15 : 0.85 }}
+            pathOptions={{
+              color: routeColor(i),
+              weight: isSelected ? 5 : 3,
+              opacity: dimmed ? 0.15 : 0.95,
+              lineJoin: 'round',
+              lineCap: 'round',
+              dashArray: approximate ? '4 8' : undefined,
+            }}
             eventHandlers={{ click: () => onSelect(isSelected ? null : tl.route.route_id) }}
           >
             <Tooltip sticky>
@@ -159,6 +248,7 @@ function TruckLayer({
 
 export function RouteMap({
   timelines,
+  failed,
   destinations,
   selected,
   onSelect,
@@ -171,7 +261,7 @@ export function RouteMap({
 }) {
   const bounds = useMemo<LatLngBoundsExpression>(() => {
     const pts = timelines.flatMap((tl) => tl.points.map((p) => [p.lat, p.lon] as [number, number]));
-    if (!pts.length) return IBERIA;
+    if (!pts.length) return SPAIN;
     const lats = pts.map((p) => p[0]);
     const lons = pts.map((p) => p[1]);
     return [
@@ -181,22 +271,32 @@ export function RouteMap({
   }, [timelines]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line" style={{ height }}>
-      {/* Wheel zoom is off so scrolling the page never gets stuck on the map; use the +/- buttons or double click. */}
+    <div
+      className="overflow-hidden rounded-2xl border border-glass-edge shadow-[var(--glass-shadow)]"
+      style={{ height }}
+    >
+      {/* The vector base map is sharp at any zoom, so zoom moves in half steps (smooth) down to street level. */}
       <MapContainer
-        bounds={IBERIA}
+        bounds={SPAIN}
         preferCanvas
         scrollWheelZoom={false}
+        zoomSnap={0.5}
+        zoomDelta={0.5}
+        wheelPxPerZoomLevel={90}
+        minZoom={4}
+        maxZoom={18}
+        maxBounds={MAX_BOUNDS}
+        maxBoundsViscosity={0.8}
         className="h-full w-full"
         attributionControl
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <BaseMap />
+        <WheelZoomOnFocus />
         <FitBounds bounds={bounds} />
+        <RoutingAttribution />
         <StaticLayers
           timelines={timelines}
+          failed={failed}
           destinations={destinations}
           selected={selected}
           onSelect={onSelect}

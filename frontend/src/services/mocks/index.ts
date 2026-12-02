@@ -23,7 +23,13 @@ import { generateOrders } from './generator';
 import type { SolveRequest, SolveResult } from './solver/solve';
 import type { WorkerMessage } from './solver/solver.worker';
 
-const STORAGE_KEY = 'synaplogix.mock.v1';
+// v2: destinations in mainland Spain only. Demo data saved by v1 (with Portugal and Andorra) is dropped.
+const STORAGE_KEY = 'synaplogix.mock.v2';
+try {
+  localStorage.removeItem('synaplogix.mock.v1');
+} catch {
+  // Storage blocked: nothing to clean up.
+}
 const LATENCY_MS = 120;
 
 interface GeneratedScenario {
@@ -104,6 +110,16 @@ const nowIso = () => new Date().toISOString().slice(0, 19);
 const nextId = (prefix: string) => `${prefix}${String(state.counter++).padStart(4, '0')}`;
 
 const products = () => state.products ?? (productsFixture as Product[]);
+
+/**
+ * Catalog imports add new identifiers and update existing ones; nothing is deleted, so the scenarios and
+ * runs that use a product or destination keep working (same contract as POST /products/import).
+ */
+function upsert<T>(current: T[], rows: T[], id: (row: T) => string): T[] {
+  const byId = new Map(current.map((row) => [id(row), row]));
+  for (const row of rows) byId.set(id(row), row);
+  return [...byId.values()];
+}
 const destinations = () => state.destinations ?? (destinationsFixture as Destination[]);
 
 const s1 = s1Fixture as { scenario: Scenario; orders: Order[]; order_lines: OrderLine[] };
@@ -179,7 +195,7 @@ export const mockApi: Api = {
   products: {
     list: () => delay(clone(products())),
     import: (rows) => {
-      state.products = rows;
+      state.products = upsert(products(), rows, (p) => p.product_id);
       save();
       return delay(okImport('products', rows.length));
     },
@@ -187,9 +203,12 @@ export const mockApi: Api = {
   destinations: {
     list: () => delay(clone(destinations())),
     import: (rows) => {
-      // The depot is fixed: keep Mataró (D000) even if the file does not include it.
-      const depot = destinations().find((d) => d.destination_id === 'D000')!;
-      state.destinations = rows.some((r) => r.destination_id === 'D000') ? rows : [depot, ...rows];
+      // The depot is fixed: Mataró (D000) is never replaced by an imported row.
+      state.destinations = upsert(
+        destinations(),
+        rows.filter((r) => r.destination_id !== 'D000'),
+        (d) => d.destination_id,
+      );
       save();
       return delay(okImport('destinations', rows.length));
     },

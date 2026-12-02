@@ -103,7 +103,7 @@ export interface RunKpis {
 export interface RouteDetail extends Route {
   departure_at: string;
   return_at: string;
-  /** [lat, lon] points of the road path. When absent, the map draws straight lines between stops. */
+  /** [lat, lon] points of the road path (OSRM on the server). When absent, the browser asks the public OSRM servers. */
   geometry?: [number, number][];
 }
 

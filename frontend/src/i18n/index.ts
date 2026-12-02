@@ -24,11 +24,22 @@ export function translate(
 /** Number and date formatters for the current language. */
 export function makeFormat(language: Language) {
   const locale = locales[language];
+  // Spanish skips the thousands separator on 4-digit numbers by default (4912 next to 19.916 in the same
+  // column); 'always' groups every number the same way.
   const number = (digits = 0) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    new Intl.NumberFormat(locale, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: 'always',
+    });
   const n0 = number(0);
   const n1 = number(1);
-  const eur = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const eur = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: 0,
+    useGrouping: 'always',
+  });
   const pct = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
   const dateTime = new Intl.DateTimeFormat(locale, {
     day: '2-digit',

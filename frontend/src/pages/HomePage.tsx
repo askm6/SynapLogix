@@ -1,7 +1,7 @@
 /** Home screen: summary of the latest run and scenario, and quick access to Optimize. */
 import { Link } from 'react-router';
 import { ArrowRight, Database, Play, Route as RouteIcon, Truck } from 'lucide-react';
-import { Button, Card, Empty, PageHeader, Spinner } from '@/components/ui';
+import { ButtonLink, Card, Empty, Notice, PageHeader, Spinner } from '@/components/ui';
 import { KpiGrid } from '@/features/results/KpiGrid';
 import { useCurrentFleet, useRun, useRuns, useScenarios } from '@/hooks/queries';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -27,11 +27,9 @@ export function HomePage() {
         title={t('home.title')}
         subtitle={t('home.subtitle')}
         actions={
-          <Link to="/optimizacion">
-            <Button variant="primary" icon={<Play className="size-4" />}>
-              {t('home.optimizeNow')}
-            </Button>
-          </Link>
+          <ButtonLink to="/optimizacion" variant="primary" icon={<Play className="size-4" />}>
+            {t('home.optimizeNow')}
+          </ButtonLink>
         }
       />
       <div className="flex flex-col gap-6">
@@ -39,16 +37,21 @@ export function HomePage() {
           title={t('home.lastRun')}
           actions={
             latest && (
-              <Link to={`/resultados/${latest.run_id}`}>
-                <Button size="sm" variant="ghost" icon={<ArrowRight className="size-4" />}>
-                  {t('home.viewResults')}
-                </Button>
-              </Link>
+              <ButtonLink
+                to={`/resultados/${latest.run_id}`}
+                size="sm"
+                variant="ghost"
+                icon={<ArrowRight className="size-4" />}
+              >
+                {t('home.viewResults')}
+              </ButtonLink>
             )
           }
         >
           {runs.isLoading || (latest && detail.isLoading) ? (
             <Spinner label={t('common.loading')} />
+          ) : runs.isError || detail.isError ? (
+            <Notice tone="danger">{t('common.error')}</Notice>
           ) : !latest || !detail.data ? (
             <Empty>{t('home.noRuns')}</Empty>
           ) : (
@@ -62,7 +65,7 @@ export function HomePage() {
           )}
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-3">
           <Card title={t('home.scenarios')}>
             {scenarios.isLoading ? (
               <Spinner label={t('common.loading')} />
@@ -113,7 +116,7 @@ export function HomePage() {
                 <li key={key}>
                   <Link
                     to={to}
-                    className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm text-muted hover:bg-white/5 hover:text-fg"
+                    className="flex items-center gap-3 rounded-lg px-2 py-2 text-sm text-muted hover:bg-hover hover:text-fg"
                   >
                     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs font-semibold text-accent-ink">
                       {i + 1}

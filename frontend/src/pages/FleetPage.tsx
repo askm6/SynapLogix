@@ -74,7 +74,7 @@ export function FleetPage() {
   return (
     <>
       <PageHeader title={t('fleet.title')} subtitle={t('fleet.subtitle')} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card title={t('fleet.title')}>
           {current.isLoading ? (
             <Spinner label={t('common.loading')} />
@@ -120,11 +120,11 @@ export function FleetPage() {
                   />
                 </Field>
               </div>
-              <div className="glass flex flex-col gap-3 rounded-xl p-4">
+              <div className="glass-subtle flex flex-col gap-3 rounded-2xl p-5">
                 <label className="flex items-start gap-3 text-sm">
                   <input
                     type="checkbox"
-                    className="mt-1 size-4 accent-[#3AA7FF]"
+                    className="mt-1 size-4"
                     {...register('limit', { onChange: () => setSaved(false) })}
                   />
                   <span>

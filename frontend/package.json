@@ -1,5 +1,12 @@
 {
   "name": "synaplogix-frontend",
+  "description": "SynapLogix web interface: delivery routes for perishable goods from Mataró to all of mainland Spain (Andorra and Portugal are not served).",
+  "author": "Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet",
+  "contributors": [
+    "Adam Serroukh Kharchich",
+    "Marvin Esteban Gonzales",
+    "Maxime Pol Marcet"
+  ],
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -16,11 +23,13 @@
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.2",
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.14.28",
     "leaflet": "1.9.4",
     "lucide-react": "1.80.0",
+    "maplibre-gl": "5.24.1",
     "papaparse": "5.7.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

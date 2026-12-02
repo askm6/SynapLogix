@@ -1,9 +1,10 @@
 /** Optimization screen (CU-05, RF-09, RF-10): scenario, algorithm, time limit and a progress bar. */
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { ArrowRight, Cpu, Pencil, Play } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { ArrowRight, Pencil, Play } from 'lucide-react';
 import {
   Button,
+  ButtonLink,
   Card,
   Empty,
   Field,
@@ -57,6 +58,14 @@ export function OptimizePage() {
   }, [status, qc]);
 
   if (scenarios.isLoading || fleet.isLoading) return <Spinner label={t('common.loading')} />;
+  // A failed load is not the same as "no scenarios yet": say so instead of showing the empty state.
+  if (scenarios.isError || fleet.isError)
+    return (
+      <>
+        <PageHeader title={t('opt.title')} subtitle={t('opt.subtitle')} />
+        <Notice tone="danger">{t('common.error')}</Notice>
+      </>
+    );
 
   return (
     <>
@@ -65,16 +74,16 @@ export function OptimizePage() {
         <Card>
           <Empty
             action={
-              <Link to="/datos">
-                <Button variant="primary">{t('nav.data')}</Button>
-              </Link>
+              <ButtonLink to="/datos" variant="primary">
+                {t('nav.data')}
+              </ButtonLink>
             }
           >
             {t('opt.noScenario')}
           </Empty>
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <Card title={t('opt.title')}>
             <div className="flex flex-col gap-6">
               <Field label={t('opt.scenario')} htmlFor="opt-scenario">
@@ -99,8 +108,8 @@ export function OptimizePage() {
                     <label
                       key={a}
                       className={cx(
-                        'glass flex cursor-pointer flex-col gap-1 rounded-xl p-4 transition',
-                        algorithm === a ? 'shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'hover:bg-white/5',
+                        'glass-subtle flex cursor-pointer flex-col gap-1 rounded-2xl p-5 transition',
+                        algorithm === a ? 'shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'hover:bg-hover',
                       )}
                     >
                       <span className="flex items-center gap-2 text-sm font-medium text-fg">
@@ -110,7 +119,7 @@ export function OptimizePage() {
                           value={a}
                           checked={algorithm === a}
                           onChange={() => setAlgorithm(a)}
-                          className="accent-[#3AA7FF]"
+                          className=""
                         />
                         {t(`algo.${a}`)}
                       </span>
@@ -134,7 +143,7 @@ export function OptimizePage() {
                   value={timeLimit}
                   disabled={running || algorithm === 'clarke_wright'}
                   onChange={(e) => setTimeLimit(Number(e.target.value))}
-                  className="w-full accent-[#3AA7FF]"
+                  className="w-full"
                 />
               </Field>
 
@@ -185,11 +194,9 @@ export function OptimizePage() {
           <Card
             title={t('opt.fleet')}
             actions={
-              <Link to="/flota">
-                <Button size="sm" variant="ghost" icon={<Pencil className="size-3.5" />}>
-                  {t('common.edit')}
-                </Button>
-              </Link>
+              <ButtonLink to="/flota" size="sm" variant="ghost" icon={<Pencil className="size-3.5" />}>
+                {t('common.edit')}
+              </ButtonLink>
             }
           >
             {fleet.data && (
@@ -218,10 +225,6 @@ export function OptimizePage() {
                 </div>
               </dl>
             )}
-            <div className="mt-6 flex items-center gap-3 rounded-xl border border-line p-3 text-xs text-muted">
-              <Cpu className="size-4 shrink-0 text-accent-ink" aria-hidden />
-              {t('algo.metaheuristic.desc')}
-            </div>
           </Card>
         </div>
       )}

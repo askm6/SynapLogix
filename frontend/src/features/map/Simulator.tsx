@@ -64,7 +64,7 @@ const TruckRow = memo(function TruckRow({
       <button
         onClick={() => onSelect(isSelected ? null : routeId)}
         className={cx(
-          'flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left text-xs transition hover:bg-white/5',
+          'flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left text-xs transition hover:bg-hover',
           isSelected && 'bg-accent/10',
         )}
       >
@@ -125,7 +125,10 @@ const TruckList = memo(function TruckList({
   const list = selected ? states.filter((s) => s.tl.route.route_id === selected) : states;
 
   return (
-    <div className="flex flex-col rounded-xl border border-line bg-glass-strong" style={{ maxHeight }}>
+    <div
+      className="flex flex-col rounded-2xl border border-glass-edge bg-glass-strong shadow-[inset_0_1px_0_var(--glass-highlight)]"
+      style={{ maxHeight }}
+    >
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <span className="text-sm font-semibold">{t('sim.title')}</span>
         <Badge tone="accent">
@@ -160,12 +163,15 @@ const TruckList = memo(function TruckList({
 
 export function Simulator({
   timelines,
+  failed,
   destinations,
   selected,
   onSelect,
   mapHeight = 520,
 }: {
   timelines: Timeline[];
+  /** Routes whose road path could not be obtained. */
+  failed?: ReadonlySet<string>;
   destinations: Destination[];
   selected: string | null;
   onSelect: (routeId: string | null) => void;
@@ -220,13 +226,14 @@ export function Simulator({
       <div className="flex min-w-0 flex-col gap-3">
         <RouteMap
           timelines={timelines}
+          failed={failed}
           destinations={destinations}
           selected={selected}
           onSelect={onSelect}
           clock={clock}
           height={mapHeight}
         />
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-glass-strong px-3 py-2">
+        <div className="flex flex-wrap items-center gap-3 rounded-full border border-glass-edge bg-glass-strong px-4 py-2 shadow-[inset_0_1px_0_var(--glass-highlight)]">
           <Button
             size="sm"
             variant="primary"
@@ -254,7 +261,7 @@ export function Simulator({
             <select
               value={speed}
               onChange={(e) => setSpeed(Number(e.target.value))}
-              className="h-8 rounded-lg border border-line bg-glass px-2 text-xs text-fg [&>option]:bg-glass-strong"
+              className="h-8 rounded-full border border-line bg-glass-subtle px-3 text-xs text-fg [&>option]:bg-glass-strong"
             >
               {SPEEDS.map((s) => (
                 <option key={s} value={s}>
@@ -274,7 +281,7 @@ export function Simulator({
               jump(Number(e.target.value));
             }}
             aria-label={t('sim.clock')}
-            className="min-w-40 flex-1 accent-[#3AA7FF]"
+            className="min-w-40 flex-1"
           />
           <div className="text-right text-xs">
             <div className="text-muted">{t('sim.clock')}</div>

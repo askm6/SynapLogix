@@ -1,10 +1,20 @@
 /** Compare screen (CU-07, RF-13): indicators of 2 to 4 saved runs side by side, with the first as reference. */
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { useQueries } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Trash2, Trophy } from 'lucide-react';
-import { Badge, Button, Card, Empty, PageHeader, Spinner, TableWrap, cx } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  Empty,
+  Notice,
+  PageHeader,
+  Spinner,
+  TableWrap,
+  cx,
+} from '@/components/ui';
 import { api } from '@/services';
 import { keys, useRemoveRun, useRuns } from '@/hooks/queries';
 import { useI18n, type Format, type MessageKey } from '@/i18n';
@@ -111,6 +121,14 @@ export function ComparePage() {
   };
 
   if (runs.isLoading) return <Spinner label={t('common.loading')} />;
+  // A failed load is not the same as "no runs yet": say so instead of showing the empty state.
+  if (runs.isError)
+    return (
+      <>
+        <PageHeader title={t('cmp.title')} subtitle={t('cmp.subtitle')} />
+        <Notice tone="danger">{t('common.error')}</Notice>
+      </>
+    );
 
   return (
     <>
@@ -119,9 +137,9 @@ export function ComparePage() {
         <Card>
           <Empty
             action={
-              <Link to="/optimizacion">
-                <Button variant="primary">{t('res.goOptimize')}</Button>
-              </Link>
+              <ButtonLink to="/optimizacion" variant="primary">
+                {t('res.goOptimize')}
+              </ButtonLink>
             }
           >
             {t('cmp.empty')}
@@ -138,7 +156,7 @@ export function ComparePage() {
                   <li key={r.run_id} className="flex items-center gap-2">
                     <label
                       className={cx(
-                        'flex flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-white/5',
+                        'flex flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-hover',
                         index >= 0 && 'bg-accent/10',
                       )}
                     >
@@ -146,7 +164,7 @@ export function ComparePage() {
                         type="checkbox"
                         checked={index >= 0}
                         onChange={() => toggle(r.run_id)}
-                        className="accent-[#3AA7FF]"
+                        className=""
                       />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate font-medium text-fg">
@@ -163,6 +181,7 @@ export function ComparePage() {
                       icon={<Trash2 className="size-4" />}
                       aria-label={`${t('cmp.delete')} ${r.run_id}`}
                       onClick={() => {
+                        if (!window.confirm(t('cmp.deleteConfirm', { id: r.run_id }))) return;
                         setPicked(selected.filter((x) => x !== r.run_id));
                         remove.mutate(r.run_id);
                       }}

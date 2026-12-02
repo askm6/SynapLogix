@@ -6,10 +6,10 @@ import { expect, test } from '@playwright/test';
 
 test('E1: optimize S1 and review the results', async ({ page }) => {
   await page.goto('/optimizacion');
-  await page.getByRole('radio', { name: /Clarke-Wright/ }).check();
+  await page.getByRole('radio', { name: /^Clarke-Wright/ }).check();
   await page.getByRole('button', { name: 'Optimizar' }).click();
   await expect(page.getByText('Optimización terminada.')).toBeVisible({ timeout: 30_000 });
-  // Same result as the Python core for S1 (section 7.3 of the report).
+  // Same result as the Python core for S1 (backend/benchmark_results.json, mainland Spain only).
   await expect(page.getByText(/24 camiones · 35\.994 km/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Ver resultados' }).click();
@@ -21,7 +21,7 @@ test('E1: optimize S1 and review the results', async ({ page }) => {
   expect((await download).suggestedFilename()).toMatch(/_routes\.csv$/);
 
   // The map and the simulator live on their own screen.
-  await page.getByRole('button', { name: 'Abrir mapa y simulador' }).click();
+  await page.getByRole('link', { name: 'Abrir mapa y simulador' }).click();
   await expect(page).toHaveURL(/\/mapa\/RUN/);
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await page.getByRole('button', { name: 'Reproducir' }).click();

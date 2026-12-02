@@ -160,6 +160,9 @@ export function truckLowerBound(inst: Instance, feasible: string[]): number {
 }
 
 /** Savings algorithm (reference solution). */
+/** Lengths closer than this (km) are considered equal. */
+const TIE_KM = 1e-9;
+
 export function clarkeWright(inst: Instance, feasible: string[]): string[][] {
   const d = inst.dist;
   const dest = inst.destination;
@@ -186,7 +189,9 @@ export function clarkeWright(inst: Instance, feasible: string[]): string[][] {
     let best: { km: number; route: string[] } | null = null;
     for (const c of candidates) {
       const e = evaluate(inst, c);
-      if (e.ok && (best === null || e.km < best.km)) best = { km: e.km, route: c };
+      // Ties (a route and its reverse have the same length) keep the first candidate, as in the Python
+      // core; the tolerance absorbs the different rounding of the two languages.
+      if (e.ok && (best === null || e.km < best.km - TIE_KM)) best = { km: e.km, route: c };
     }
     if (best) for (const o of best.route) routeOf.set(o, best.route);
   }

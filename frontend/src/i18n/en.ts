@@ -62,7 +62,8 @@ export const en: Record<MessageKey, string> = {
   'kpi.lowerBoundHint': 'No plan can use fewer than {n} trucks.',
 
   'home.title': 'Dashboard',
-  'home.subtitle': 'Minimum fleet and delivery routes for perishable goods from Mataró.',
+  'home.subtitle':
+    'Minimum fleet and delivery routes for perishable goods from Mataró to all of mainland Spain.',
   'home.lastRun': 'Latest run',
   'home.noRuns': 'There are no runs yet. Pick a scenario and launch the first optimization.',
   'home.optimizeNow': 'Optimize',
@@ -90,6 +91,7 @@ export const en: Record<MessageKey, string> = {
   'data.col.created': 'Created',
   'data.type.training': 'Training',
   'data.type.real': 'Real',
+  'data.deleteConfirm': 'Delete the scenario “{name}” and its orders? This cannot be undone.',
   'data.viewOrders': 'View orders',
   'data.orders.title': 'Orders of {name}',
   'data.col.order': 'Order',
@@ -219,8 +221,21 @@ export const en: Record<MessageKey, string> = {
   'res.validationFailed': 'The validator found violated constraints:',
   'res.depot': 'Mataró (depot)',
 
+  'backend.offline': 'Cannot connect to the SynapLogix server ({url}). Check that the backend is running.',
+  'backend.contract': 'The server answered with data that does not follow the API contract: {detail}',
+  'notFound.title': 'Page not found',
+  'notFound.text': 'This address does not exist in SynapLogix.',
+  'notFound.home': 'Back to home',
+  'error.title': 'Something went wrong',
+  'error.text': 'This screen could not be shown. Reload the page or go back to home.',
+  'error.reload': 'Reload',
+
   'map.title': 'Map and simulator',
   'map.toResults': 'View indicators',
+  'map.roadsLoading': 'Drawing the routes along the roads… {done} of {total} trucks.',
+  'map.roadsFailed':
+    'The road path of {n} routes could not be obtained (no connection to the routing service). They are shown dashed between stops.',
+  'map.roadsRetry': 'Retry',
 
   'sim.title': 'Simulator',
   'sim.play': 'Play',
@@ -249,5 +264,6 @@ export const en: Record<MessageKey, string> = {
   'cmp.vsRef': 'vs. reference',
   'cmp.chart': 'Chart',
   'cmp.capacity': 'Capacity',
+  'cmp.deleteConfirm': 'Delete run {id} and its results? This cannot be undone.',
   'cmp.delete': 'Delete run',
 };
