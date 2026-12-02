@@ -1,54 +1,38 @@
-/** HTTP implementation of the service contract: one call per FastAPI endpoint. */
+/** HTTP implementation of the service contract: one call per FastAPI endpoint, each response validated. */
 import type { Api } from '../types';
-import type {
-  Destination,
-  FleetConfig,
-  GenerateScenarioRequest,
-  ImportResult,
-  Order,
-  OrderLine,
-  OrdersImportRequest,
-  OptimizeRequest,
-  OptimizeResponse,
-  Product,
-  Run,
-  RunDetail,
-  ScenarioSummary,
-} from '@/types/api';
 import { http } from './client';
+import * as schema from './schemas';
 
 export const httpApi: Api = {
   products: {
-    list: () => http.get<Product[]>('/products'),
-    import: (rows) => http.post<ImportResult>('/products/import', rows),
+    list: () => http.get('/products', schema.productsSchema),
+    import: (rows) => http.post('/products/import', schema.importResultSchema, rows),
   },
   destinations: {
-    list: () => http.get<Destination[]>('/destinations'),
-    import: (rows) => http.post<ImportResult>('/destinations/import', rows),
+    list: () => http.get('/destinations', schema.destinationsSchema),
+    import: (rows) => http.post('/destinations/import', schema.importResultSchema, rows),
   },
   orders: {
-    list: (scenarioId) => http.get<Order[]>('/orders', { scenario_id: scenarioId }),
-    lines: (scenarioId) => http.get<OrderLine[]>('/orders/lines', { scenario_id: scenarioId }),
-    import: (request: OrdersImportRequest) =>
-      http.post<ImportResult & { scenario: ScenarioSummary | null }>('/orders/import', request),
+    list: (scenarioId) => http.get('/orders', schema.ordersSchema, { scenario_id: scenarioId }),
+    lines: (scenarioId) => http.get('/orders/lines', schema.orderLinesSchema, { scenario_id: scenarioId }),
+    import: (request) => http.post('/orders/import', schema.ordersImportResultSchema, request),
   },
   scenarios: {
-    list: () => http.get<ScenarioSummary[]>('/scenarios'),
-    generate: (request: GenerateScenarioRequest) =>
-      http.post<ScenarioSummary>('/scenarios/generate', request),
-    remove: (scenarioId) => http.delete<void>(`/scenarios/${encodeURIComponent(scenarioId)}`),
+    list: () => http.get('/scenarios', schema.scenarioSummariesSchema),
+    generate: (request) => http.post('/scenarios/generate', schema.scenarioSummarySchema, request),
+    remove: (scenarioId) => http.delete(`/scenarios/${encodeURIComponent(scenarioId)}`),
   },
   fleet: {
-    list: () => http.get<FleetConfig[]>('/fleet'),
-    current: () => http.get<FleetConfig>('/fleet/current'),
-    save: (config) => http.post<FleetConfig>('/fleet', config),
+    list: () => http.get('/fleet', schema.fleetsSchema),
+    current: () => http.get('/fleet/current', schema.fleetConfigSchema),
+    save: (config) => http.post('/fleet', schema.fleetConfigSchema, config),
   },
   optimize: {
-    start: (request: OptimizeRequest) => http.post<OptimizeResponse>('/optimize', request),
+    start: (request) => http.post('/optimize', schema.optimizeResponseSchema, request),
   },
   results: {
-    list: () => http.get<Run[]>('/results'),
-    get: (runId) => http.get<RunDetail>(`/results/${encodeURIComponent(runId)}`),
-    remove: (runId) => http.delete<void>(`/results/${encodeURIComponent(runId)}`),
+    list: () => http.get('/results', schema.runsSchema),
+    get: (runId) => http.get(`/results/${encodeURIComponent(runId)}`, schema.runDetailSchema),
+    remove: (runId) => http.delete(`/results/${encodeURIComponent(runId)}`),
   },
 };

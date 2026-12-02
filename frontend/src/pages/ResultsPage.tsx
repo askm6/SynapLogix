@@ -3,11 +3,12 @@
  * The map and the simulator live on their own screen (MapPage), opened from here.
  */
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { Download, Map as MapIcon } from 'lucide-react';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   Empty,
   Field,
@@ -31,7 +32,9 @@ export function ResultsPage() {
   const runs = useRuns();
   const destinations = useDestinations();
   const { runId: lastRunId, setRunId } = useUi();
-  const runId = params.runId ?? lastRunId ?? runs.data?.[0]?.run_id ?? null;
+  // The remembered run is used only while it still exists (it may have been deleted or the demo reset).
+  const rememberedRun = runs.data?.some((r) => r.run_id === lastRunId) ? lastRunId : null;
+  const runId = params.runId ?? rememberedRun ?? runs.data?.[0]?.run_id ?? null;
   const run = useRun(runId);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -42,6 +45,14 @@ export function ResultsPage() {
   );
 
   if (runs.isLoading) return <Spinner label={t('common.loading')} />;
+  // A failed load is not the same as "no runs yet": say so instead of showing the empty state.
+  if (runs.isError)
+    return (
+      <>
+        <PageHeader title={t('res.title')} />
+        <Notice tone="danger">{t('common.error')}</Notice>
+      </>
+    );
   if (!runId) {
     return (
       <>
@@ -49,9 +60,9 @@ export function ResultsPage() {
         <Card>
           <Empty
             action={
-              <Link to="/optimizacion">
-                <Button variant="primary">{t('res.goOptimize')}</Button>
-              </Link>
+              <ButtonLink to="/optimizacion" variant="primary">
+                {t('res.goOptimize')}
+              </ButtonLink>
             }
           >
             {t('res.noRuns')}
@@ -118,7 +129,7 @@ export function ResultsPage() {
           <Card solid>
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent/15 text-accent-ink">
+                <span className="flex size-10 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
                   <MapIcon className="size-5" aria-hidden />
                 </span>
                 <div>
@@ -126,11 +137,9 @@ export function ResultsPage() {
                   <p className="text-xs text-muted">{t('res.mapHint')}</p>
                 </div>
               </div>
-              <Link to={`/mapa/${runId}`}>
-                <Button variant="primary" icon={<MapIcon className="size-4" />}>
-                  {t('res.openMap')}
-                </Button>
-              </Link>
+              <ButtonLink to={`/mapa/${runId}`} variant="primary" icon={<MapIcon className="size-4" />}>
+                {t('res.openMap')}
+              </ButtonLink>
             </div>
           </Card>
 

@@ -3,37 +3,81 @@
 /* Dark mode is the default and is driven by the .dark class on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* SynapLogix identity (RNF-08): black or white background and #3AA7FF accent. */
+/*
+ * SynapLogix identity (RNF-08). The four corporate colours, taken from the official logo:
+ *   Synap Black  #000000  ground of the dark theme and of the logo
+ *   Synap White  #FFFFFF  ground of the light theme, wordmark on dark
+ *   Logix Blue   #3AA7FF  the gear and "Logix": accent, glows, fills
+ *   Deep Blue    #0A6FC2  the blue when it must be read as text or carry white text (5.1:1 on white)
+ * Everything else is a translucent mix of these four, in the spirit of Apple's interfaces:
+ * neutral grounds, large type, and frosted glass on every surface.
+ */
 :root {
-  --bg: #f4f6f9;
-  --fg: #0b1220;
-  --muted: #566274;
-  --line: rgb(15 23 42 / 0.09);
-  --glass: rgb(255 255 255 / 0.62);
-  --glass-strong: rgb(255 255 255 / 0.85);
-  --accent: #3aa7ff;
-  /* Accent used as text on light backgrounds (4.6:1 on white); #3AA7FF itself is too light for text. */
-  --accent-ink: #0a6fc2;
-  --on-accent: #03111f;
+  --sl-black: #000000;
+  --sl-white: #ffffff;
+  --sl-blue: #3aa7ff;
+  --sl-blue-deep: #0a6fc2;
+
+  --bg: #f5f5f7;
+  --fg: #0a0a0c;
+  --muted: #5f6168;
+  --line: rgb(0 0 0 / 0.07);
+  --hover: rgb(0 0 0 / 0.045);
+  --track: rgb(0 0 0 / 0.08);
+
+  /* Glass: fill, edge (the bright rim of the pane), inner highlight and drop shadow. */
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-strong: rgb(255 255 255 / 0.78);
+  --glass-subtle: rgb(255 255 255 / 0.45);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-highlight: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.03), 0 10px 40px -12px rgb(10 40 80 / 0.18);
+  --glass-blur: blur(28px) saturate(180%);
+
+  --accent: var(--sl-blue);
+  --accent-ink: var(--sl-blue-deep);
+  --on-accent: var(--sl-black);
+  /* Primary buttons: Deep Blue with white text in light mode, Logix Blue with black text in dark mode. */
+  --primary: var(--sl-blue-deep);
+  --on-primary: var(--sl-white);
+
   --ok: #138a4f;
   --warn: #a35d00;
   --danger: #c22f3a;
-  --glow: rgb(58 167 255 / 0.18);
+
+  /* Ambient light behind the glass: the panes need colour to blur. */
+  --orb-1: rgb(58 167 255 / 0.38);
+  --orb-2: rgb(10 111 194 / 0.22);
+  --orb-3: rgb(255 255 255 / 0.9);
   color-scheme: light;
 }
 
 .dark {
-  --bg: #04060a;
-  --fg: #e7edf5;
-  --muted: #95a3b6;
-  --line: rgb(255 255 255 / 0.08);
-  --glass: rgb(255 255 255 / 0.045);
-  --glass-strong: rgb(16 21 30 / 0.85);
-  --accent-ink: #3aa7ff;
+  --bg: var(--sl-black);
+  --fg: #f5f5f7;
+  --muted: #a1a1a8;
+  --line: rgb(255 255 255 / 0.09);
+  --hover: rgb(255 255 255 / 0.07);
+  --track: rgb(255 255 255 / 0.12);
+
+  --glass: rgb(255 255 255 / 0.06);
+  --glass-strong: rgb(22 24 30 / 0.62);
+  --glass-subtle: rgb(255 255 255 / 0.06);
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.4), 0 16px 48px -16px rgb(0 0 0 / 0.75);
+
+  --accent-ink: var(--sl-blue);
+  --primary: var(--sl-blue);
+  --on-primary: var(--sl-black);
+
   --ok: #3ccf8e;
   --warn: #f5b041;
   --danger: #ff6b76;
-  --glow: rgb(58 167 255 / 0.14);
+
+  --orb-1: rgb(58 167 255 / 0.42);
+  --orb-2: rgb(10 111 194 / 0.55);
+  --orb-3: rgb(58 167 255 / 0.12);
   color-scheme: dark;
 }
 
@@ -42,29 +86,59 @@
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-hover: var(--hover);
+  --color-track: var(--track);
   --color-glass: var(--glass);
   --color-glass-strong: var(--glass-strong);
+  --color-glass-subtle: var(--glass-subtle);
+  --color-glass-edge: var(--glass-edge);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-on-accent: var(--on-accent);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-sl-black: var(--sl-black);
+  --color-sl-white: var(--sl-white);
+  --color-sl-blue: var(--sl-blue);
+  --color-sl-blue-deep: var(--sl-blue-deep);
+  /* San Francisco on Apple devices, Inter elsewhere: the closest open face to Apple's type. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', 'Segoe UI Variable',
+    'Segoe UI', system-ui, sans-serif;
 }
 
+/* Main panes: cards, KPI tiles, tables. */
 @utility glass {
   background: var(--glass);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-highlight),
+    var(--glass-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 
+/* Denser glass for bars that float over content: the navigation bar, menus, sticky headers. */
 @utility glass-strong {
   background: var(--glass-strong);
+  border: 1px solid var(--glass-edge);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-highlight),
+    var(--glass-shadow);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+}
+
+/* Light glass for controls inside a pane: inputs, segmented controls, secondary buttons. */
+@utility glass-subtle {
+  background: var(--glass-subtle);
   border: 1px solid var(--line);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 0 var(--glass-highlight);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
 }
 
 html,
@@ -76,23 +150,50 @@ body,
 body {
   margin: 0;
   background-color: var(--bg);
-  /* Soft accent glows give the glass panels something to blur. */
-  background-image:
-    radial-gradient(60rem 40rem at 85% -10%, var(--glow), transparent 60%),
-    radial-gradient(50rem 30rem at -10% 110%, var(--glow), transparent 60%);
-  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-sans);
+  font-size: 15px;
+  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Fixed ambient light: two blue orbs from the logo and a soft centre glow, painted once behind everything. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48rem 36rem at 88% -8%, var(--orb-1), transparent 62%),
+    radial-gradient(44rem 34rem at -6% 104%, var(--orb-2), transparent 62%),
+    radial-gradient(40rem 28rem at 50% 45%, var(--orb-3), transparent 70%);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.022em;
+}
+
+::selection {
+  background: rgb(58 167 255 / 0.3);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
 
-/* OpenStreetMap tiles in dark mode: invert the light tiles instead of using a paid dark style. */
-.dark .leaflet-tile-pane {
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--primary);
+}
+
+/* Raster fallback only (no WebGL): the vector base map has its own dark style. Invert the light OSM tiles. */
+.dark .sl-osm-raster {
   filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.6);
 }
 .leaflet-container {
@@ -102,21 +203,31 @@ body {
 .leaflet-control-attribution {
   background: var(--glass-strong) !important;
   color: var(--muted) !important;
+  backdrop-filter: blur(16px);
+  border-top-left-radius: 8px;
 }
 .leaflet-control-attribution a {
   color: var(--accent-ink) !important;
+}
+.leaflet-bar {
+  border: 1px solid var(--glass-edge) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: var(--glass-shadow) !important;
 }
 .leaflet-bar a {
   background: var(--glass-strong) !important;
   color: var(--fg) !important;
   border-color: var(--line) !important;
+  backdrop-filter: blur(16px);
 }
 .leaflet-tooltip {
   background: var(--glass-strong);
   color: var(--fg);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(12px);
-  box-shadow: none;
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: var(--glass-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -124,4 +235,20 @@ body {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Apple-style number fields: no spin buttons; the unit sits where they were. */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Icons keep their size in tight flex rows (long labels on phones would otherwise squash them). */
+svg.lucide {
+  flex-shrink: 0;
 }

@@ -1,8 +1,10 @@
 # SynapLogix frontend
 
-Web interface of SynapLogix, built with React, TypeScript and Vite. It covers the six screens of section 5.5 of the project report plus a dedicated map screen, shows the routes on a Leaflet map with OpenStreetMap tiles and animates them with a truck simulator.
+Web interface of SynapLogix, built with React, TypeScript and Vite. It covers the six screens of section 5.5 of the project report plus a dedicated map screen, shows the routes on a Leaflet map over an OpenFreeMap vector base map and animates them with a truck simulator.
 
-The interface is available in **Spanish (default)** and **English**, in **dark mode (default)** and light mode, with the SynapLogix identity: black or white background and the `#3AA7FF` accent.
+**Delivery area: all of mainland Spain.** Andorra and Portugal are not served: the destination catalog has the 47 destinations in mainland Spain, the scenario generator only uses them, and imported orders for any other destination are rejected as unknown.
+
+The interface is available in **Spanish (default)** and **English**, in **dark mode (default)** and light mode, with the SynapLogix identity: an Apple-style layout on frosted glass, built only from the four corporate colours (see [Visual style](#visual-style)).
 
 The app runs today **without the backend**. A mock service layer returns the same entities and endpoints as the planned FastAPI API, and an in-browser port of the calculation core solves the routes. Connecting the real API only means changing one environment variable.
 
@@ -49,11 +51,47 @@ npm run dev               # http://localhost:5173
 
 ### Map and simulator
 
-The map and the simulator have their own screen (`/mapa`), opened from Results or from the sidebar. Results stays light (indicators and tables only), and the map only loads when it is opened. A finished run never changes, so it is loaded once and kept in the cache: moving between Results, Map and Compare does not call the API again.
+The map and the simulator have their own screen (`/mapa`), opened from Results or from the navigation bar. Results stays light (indicators and tables only), and the map only loads when it is opened. A finished run never changes, so it is loaded once and kept in the cache: moving between Results, Map and Compare does not call the API again.
 
 The simulator plays the trucks of a run in simulated time: play, pause, restart, speed (1 to 24 simulated hours per second) and a time slider. Each truck leaves Mataró at its departure time, reaches each stop at its estimated arrival and returns to Mataró. Between two points its position is interpolated linearly in time. The trucks move at the full frame rate on their own canvas layer; the clock, the slider and the side panel refresh five times per second. The side panel shows, for each truck, its status, delivered stops, next stop, estimated arrival and expiry margin, in orange below 6 hours. Clicking a route, a truck or a table row selects it on the map.
 
-Without OSRM the routes are drawn as straight lines between stops. When the API returns a road `geometry` for a route, the map draws it instead.
+**Routes on the roads.** Every route is drawn on its real road path, and each truck of the simulator moves along that path (`src/lib/roads.ts`, `src/features/map/useRoadTimelines.ts`):
+
+- When the API returns a road `geometry` for a route (OSRM on the server), the map uses it.
+- Otherwise the browser asks the public OSRM servers (car profile on OpenStreetMap data: FOSSGIS at `routing.openstreetmap.de` first, the OSRM project's server if that one does not answer; free, no API key). The routes of a run are chained into as few requests as possible (up to 50 places each, since every route ends at the depot where the next one starts), sent one at a time, with pauses when a server answers 429. Each leg (depot → stop, stop → stop, stop → depot) comes from OSRM's own step geometry, so nothing is guessed.
+- The paths are kept in memory and in `localStorage` (`synaplogix.roads.v1:*`, simplified to 2 m), so each sequence of places is fetched once per browser.
+- A route appears on the map once its road path is known; a notice counts the routes still being drawn. If the servers cannot be reached, the notice says how many routes failed, those are drawn dashed between stops, and **Retry** asks again.
+- The kilometres, times and costs of the solution are still the solver's (Haversine × 1.25 in mock mode): the road path is used to draw the route and to place the truck, at the same fraction of the leg as the solver's time.
+- The public servers are meant for light use and block an address that sends too many requests. For production, run OSRM next to the API (Docker image `osrm/osrm-backend` with the Spain extract from Geofabrik) and return `geometry` in `RunDetail.routes`.
+
+## Visual style
+
+The interface follows the look of Apple's websites (large, tight headlines, neutral grounds, pill-shaped controls, a frosted navigation bar floating at the top) with SynapLogix's own branding. Glassmorphism is the base of every surface.
+
+**Corporate colours** (`src/styles/index.css`, `--sl-*`). The official logo files use exactly the first three; the fourth is the logo blue darkened so it can be read as text:
+
+| Token | Colour | Use |
+|-------|--------|-----|
+| `--sl-black` | `#000000` | Ground of the dark theme |
+| `--sl-white` | `#FFFFFF` | Light glass, text on dark |
+| `--sl-blue` | `#3AA7FF` | Accent: active states, progress, ambient light, primary button in dark mode (black text) |
+| `--sl-blue-deep` | `#0A6FC2` | Blue as text on light grounds and primary button in light mode (white text), 5.1:1 on white |
+
+Status colours (`--ok`, `--warn`, `--danger`) are used only for states, always with a word. Route colours on the map and in the tables are a separate data palette, generated so that up to hundreds of routes stay distinguishable; the first one is the logo blue.
+
+**Logo.** `src/components/Logo.tsx` shows the official full logo (mark, "SynapLogix" and the tagline "Intelligent routes. Smarter Logistics.") once, small, in the navigation bar: 36 px tall on phones and 44 px from 640 px up. `public/brand/synaplogix-logo-light.png` (black ink, light theme) and `synaplogix-logo-dark.png` (white ink, dark theme) are exported from the official `SynapLogixLogoAndTagline*.png`: framed on the exact outline of the artwork, given a transparent background and scaled to 3x the size shown, with the artwork and its colours unchanged.
+
+**Favicon and app icons.** The official mark on Synap Black, so it reads on light and dark browser tabs: `public/favicon.ico` (16, 32 and 48 px), `public/brand/favicon-16.png` and `favicon-32.png` (one file per size so the browser never shrinks a large image; at these two sizes the strokes are slightly thickened before scaling so the brain does not turn grey), `synaplogix-app-icon.png` (180 px, iOS home screen) and, in `public/site.webmanifest`, 192 and 512 px icons plus a maskable 512 px icon with the mark inside the 80 % safe circle for Android. The files in `public/brand` are exported from the official `SynapLogixLogo*.png`: only cropped, scaled and given a transparent background, with the artwork and its colours unchanged.
+
+**Glass levels**, as Tailwind utilities:
+
+- `glass`: cards, KPI tiles, notices. Translucent fill, 28px blur at 180% saturation, a bright rim and an inner highlight.
+- `glass-strong`: what floats over content: the navigation bar, sticky table headers, map tooltips.
+- `glass-subtle`: controls inside a pane: inputs, segmented controls, secondary buttons, tables.
+
+Two blue orbs of light (`body::before`) sit fixed behind the app so the glass always has colour to blur. The map screen's panels keep a translucent fill without blur, so the GPU does not re-blur the animated map on every frame.
+
+**Type.** San Francisco on Apple devices and Inter (Google Fonts) elsewhere. Screen titles are 40-48px semibold with tight tracking; KPI figures 28px.
 
 ## Architecture
 
@@ -73,11 +111,11 @@ pages ──► features ──► hooks (TanStack Query) ──► services ─
 ```
 frontend/
 ├─ e2e/                      Playwright acceptance tests (PA-01, PA-05)
-├─ public/brand/             logo files (provisional mark, see "Pending")
+├─ public/brand/             official logo (light and dark), favicons and app icons
 ├─ scripts/
 │  └─ build_mock_fixtures.py builds the mock fixtures with backend/synaplogix
 └─ src/
-   ├─ app/                   router, layout (sidebar and top bar), UI store
+   ├─ app/                   router, layout (glass navigation bar), UI store
    ├─ pages/                 one file per screen
    ├─ features/
    │  ├─ data-import/        file reading, row validation, import panel
@@ -105,9 +143,9 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 | Method and path | Body | Response |
 |-----------------|------|----------|
 | `GET /products` | — | `Product[]` |
-| `POST /products/import` | `Product[]` | `ImportResult` |
+| `POST /products/import` | `Product[]` | `ImportResult`. Upsert by `product_id`: new products are added, existing ones updated, none deleted |
 | `GET /destinations` | — | `Destination[]` (includes the depot, `D000`) |
-| `POST /destinations/import` | `Destination[]` | `ImportResult` |
+| `POST /destinations/import` | `Destination[]` | `ImportResult`. Upsert by `destination_id`; the depot `D000` is never replaced |
 | `GET /orders?scenario_id=` | — | `Order[]` |
 | `GET /orders/lines?scenario_id=` | — | `OrderLine[]` |
 | `POST /orders/import` | `{scenario: {name, type}, orders, order_lines}` | `ImportResult & {scenario}` |
@@ -126,19 +164,29 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 
 `RunDetail.routes` extends the `routes` entity with `departure_at` and `return_at`, which the simulator needs, and an optional `geometry` (list of `[lat, lon]`) with the road path from OSRM. `algorithm` is `clarke_wright`, `ortools` or `metaheuristic`. Date-times are naive ISO strings (`2026-11-14T08:00:00`), as the Python core produces them.
 
-**Errors.** The client reads FastAPI's `{"detail": "..."}` or `{"detail": {"message": "...", "field": "..."}}` and raises an `ApiError` with the HTTP status (section 5.6).
+**Errors.** The client reads FastAPI's `{"detail": "..."}` or `{"detail": {"message": "...", "field": "..."}}` and raises an `ApiError` with the HTTP status (section 5.6). A request with no answer in 30 seconds is aborted.
+
+**Response checking.** Every response is validated against its schema in `src/services/api/schemas.ts` (built on the entity schemas of `src/types/entities.ts`). A response with a missing field or a wrong type fails at the call, naming the endpoint and the field, for example `GET /results → 0.total_km: expected number`. With the real API, a notice at the top of every screen says when the backend cannot be reached or answers outside the contract, with a **Retry** button.
 
 **Validation.** The interface validates imported files before sending them (RF-04: missing columns, empty fields, invalid numbers, non-positive values, invalid dates, duplicates and unknown identifiers, each with its row and field). The API must validate again; its `ImportResult.errors` uses the same `RowError` shape.
+
+## Connecting the backend
+
+1. Implement the endpoints of the table above in FastAPI, with the bodies and responses of `src/types/api.ts` (snake_case, naive ISO date-times).
+2. Allow the frontend's origin in CORS (`http://localhost:5173` in development).
+3. In `frontend/.env`, set `VITE_USE_MOCKS=false` and `VITE_API_URL` to the API address, and restart `npm run dev`.
+4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. The mock service is the reference behaviour: catalog imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
+5. Optionally return `geometry` (the OSRM road path) in `RunDetail.routes`; without it the map fetches the road paths from the public OSRM servers.
 
 ## Mock mode
 
 With `VITE_USE_MOCKS=true` the app works on its own:
 
-- **Fixtures** come from the Python core: the 66 destinations and Mataró (`data/destinations.csv`), the product catalog and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`.
-- **Solver.** `services/mocks/solver/core.ts` is a port of `backend/synaplogix/routing.py` and `models.py`: date rules, infeasible orders, Clarke-Wright, simulated annealing, validator and KPIs. It runs in a Web Worker so the interface stays responsive. Clarke-Wright reproduces the Python core exactly on S1 (21 trucks, 37,075.8 km, €40,783.34); a unit test checks it against `reference_s1.json`. The simulated annealing uses the same moves but its own random generator, so its results can differ slightly from Python.
+- **Fixtures** come from the Python core: the 47 destinations in mainland Spain and Mataró (`data/destinations.csv`), the product catalog and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`.
+- **Solver.** `services/mocks/solver/core.ts` is a port of `backend/synaplogix/routing.py` and `models.py`: date rules, infeasible orders, Clarke-Wright, simulated annealing, validator and KPIs. It runs in a Web Worker so the interface stays responsive. Clarke-Wright reproduces the Python core exactly on S1 (24 trucks, 35,994.2 km, €39,593.58; ties between a route and its reverse keep the first candidate in both, with a tolerance of 1e-9 km for the different rounding); a unit test checks it against `reference_s1.json`. The simulated annealing uses the same moves but its own random generator, so its results can differ slightly from Python.
 - **OR-Tools** cannot run in the browser. In mock mode it runs the metaheuristic, and the results screen says so.
 - **Generated scenarios** use the same rules as `data.py` with a different random generator: the same seed always gives the same scenario, but not the same orders as the Python generator.
-- **Persistence.** Saved fleets, runs and scenario parameters are kept in `localStorage` (`synaplogix.mock.v1`). Generated scenarios are rebuilt from their seed instead of being stored. The **Reset demo** button in the top bar deletes all of it and starts again from the fixtures.
+- **Persistence.** Saved fleets, runs and scenario parameters are kept in `localStorage` (`synaplogix.mock.v2`; v2 dropped the destinations in Portugal and Andorra, and data saved by v1 is discarded). Generated scenarios are rebuilt from their seed instead of being stored. The **Reset demo** button in the top bar deletes all of it and starts again from the fixtures.
 
 ## Decisions
 
@@ -155,16 +203,19 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 | SheetJS from its official CDN | `xlsx` from npm | The npm package is no longer updated and has known vulnerabilities |
 | TanStack Table and TanStack Virtual | Plain tables | Sorting, filtering and tens of thousands of rows without slowing down (RNF-02) |
 | Simulator: canvas map, trucks moved outside React, side panel refreshed 5 times per second | Re-render the map every frame | Each animation frame costs under 1 ms of JavaScript with 203 trucks (scenario S3), instead of re-rendering every route; the panel around the map has no backdrop blur so the GPU does not re-blur it on every frame |
-| Map wheel zoom off | On | Scrolling the page never gets stuck on the map; zoom with the buttons or a double click |
-| Dark tiles by CSS filter on OpenStreetMap | Paid dark map styles | No API keys (requirement of the brief) |
+| Wheel zoom only after clicking the map, off again when the pointer leaves it | Always on, always off | Scrolling the page never gets stuck on the map, and the wheel still zooms once you are working on it; buttons, double click, pinch and keyboard always work |
+| Vector base map: OpenFreeMap (OpenStreetMap data) drawn by MapLibre GL inside Leaflet, Positron style on light and Dark on dark, names in the interface language | OpenStreetMap raster tiles; CARTO, Stadia or Mapbox | Sharp at every zoom (half steps, 4 to 18) and on high-DPI screens; no API key (requirement of the brief; CARTO now asks for one); a real dark style instead of inverting tiles. Without WebGL, or if the style cannot load, the map falls back to OpenStreetMap raster tiles |
 
 ## Tests
 
-- **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model and the CSV export.
-- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05), against the dev server in mock mode.
+- **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`).
+- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalog and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error. All run against the dev server in mock mode.
 
 ## Pending
 
-- **Official logos.** `public/brand/synaplogix-mark.svg` is a provisional mark; replace it with the official files (light and dark versions) to meet RNF-08.
 - **Docker.** A `Dockerfile` for the frontend and its service in `docker-compose.yml` (section 5.8), once the backend is containerized.
 - **Bundle size in mock mode.** The S1 fixtures (about 300 KB) are part of the main bundle. With the real backend they could be loaded only when `VITE_USE_MOCKS=true`.
+
+## Creators
+
+Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet

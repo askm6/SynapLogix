@@ -13,7 +13,11 @@ DEPOT = "D000"  # Mataró
 
 
 def load_destinations(path: Path = DATA_DIR / "destinations.csv") -> dict[str, Destination]:
-    """Read the depot and the delivery destinations (destination_id;name;latitude;longitude)."""
+    """Read the depot and the delivery destinations (destination_id;name;latitude;longitude).
+
+    The delivery area is mainland Spain: Andorra and Portugal are not served, so data/destinations.csv
+    only lists Mataró (D000) and the 47 destinations in mainland Spain (D001-D047).
+    """
     with open(path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f, delimiter=";"))
     return {r["destination_id"]: Destination(r["destination_id"], r["name"],
