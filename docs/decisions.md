@@ -12,7 +12,7 @@ that a requirement has been confirmed.
 
 | ID | Topic | Current finding | Status |
 |---|---|---|---|
-| DEC-01 | Delivery area | The assignment includes Spain, Portugal and Andorra; the prototype covers mainland Spain only. | Scope conflict; clarification required |
+| DEC-01 | Delivery area | The agreed scope is Spain. The current prototype covers mainland Spain. | Country scope confirmed |
 | DEC-02 | Order availability | Manufacturing starts the day after receipt. The prototype's exact availability calculation requires clarification. | Partially verified |
 | DEC-03 | Order expiry | The assignment defines line expiry as order date + manufacturing time + shelf-life days; order expiry is the earliest line expiry. | Formula verified; time boundary pending |
 | DEC-04 | Time boundaries | Departure at 08:00 and expiry at 23:59 are prototype assumptions. | Clarification required |
@@ -51,14 +51,10 @@ Review date: 2026-12-02.
 
 ### DEC-01 — Geographic coverage
 
-The assignment includes Spain, Portugal and Andorra within the
-peninsular delivery area.
+The agreed project scope is Spain. This replaces the geographic scope
+defined in the original assignment.
 
-The current prototype is restricted to mainland Spain. This conflicts
-with the written assignment unless a later teacher clarification
-authorizes the reduced scope.
-
-Status: conflict identified; later clarification must be verified.
+The current prototype supports deliveries within mainland Spain.s
 
 ### DEC-03 — Order expiry
 

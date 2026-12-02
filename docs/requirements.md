@@ -10,6 +10,9 @@ must be checked against the assignment and recorded teacher clarifications.
 
 ## Initial Working Scope
 
+The agreed geographic scope is Spain. The current prototype supports
+deliveries within mainland Spain.
+
 The first integrated workflow will allow a user to:
 
 1. Import a small delivery dataset.
@@ -40,7 +43,8 @@ They must be checked against the assignment before being marked confirmed.
 
 ## Decisions Requiring Confirmation
 
-- Geographic coverage.
+- Whether delivery coverage must extend beyond the mainland destinations
+  currently supported by the prototype.
 - Manufacturing, availability and expiry calculations.
 - Whether one vehicle may perform multiple trips.
 - Priority between vehicle count, distance and delivery time.
