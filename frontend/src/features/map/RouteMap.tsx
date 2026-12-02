@@ -7,7 +7,7 @@
  * Leaflet markers moved imperatively on every clock tick, with no React render per frame.
  */
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { CircleMarker, MapContainer, Polyline, Tooltip, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
 import L, { type LatLngBoundsExpression, type LatLngExpression } from 'leaflet';
 import { useI18n } from '@/i18n';
 import { useUi } from '@/app/store';
@@ -68,6 +68,16 @@ function FitBounds({ bounds }: { bounds: LatLngBoundsExpression }) {
   }, [map, bounds]);
   return null;
 }
+
+/** The central depot in Mataró, marked with the company's app icon. */
+const DEPOT_SIZE = 38;
+const DEPOT_ICON = L.divIcon({
+  className: 'depot-marker',
+  html: `<img src="${import.meta.env.BASE_URL}brand/synaplogix-app-icon.png" alt="" draggable="false">`,
+  iconSize: [DEPOT_SIZE, DEPOT_SIZE],
+  iconAnchor: [DEPOT_SIZE / 2, DEPOT_SIZE / 2],
+  tooltipAnchor: [DEPOT_SIZE / 2, 0],
+});
 
 interface LayerProps {
   timelines: Timeline[];
@@ -162,19 +172,60 @@ const StaticLayers = memo(function StaticLayers({
         </CircleMarker>
       ))}
       {depot?.latitude != null && depot.longitude != null && (
-        <CircleMarker
-          center={[depot.latitude, depot.longitude]}
-          radius={9}
-          pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#3AA7FF', fillOpacity: 1 }}
+        <Marker
+          position={[depot.latitude, depot.longitude]}
+          icon={DEPOT_ICON}
+          keyboard={false}
+          zIndexOffset={500}
         >
-          <Tooltip permanent direction="right" offset={[10, 0]}>
+          <Tooltip permanent direction="right" offset={[6, 0]}>
             {t('res.depot')}
           </Tooltip>
-        </CircleMarker>
+        </Marker>
       )}
     </>
   );
 });
+
+/** Lucide's Truck icon (the one on the Fleet screen), drawn white on the marker's dark disc. */
+const TRUCK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/>' +
+  '<path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>' +
+  '<circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+
+const TRUCK_SIZE = 26;
+
+/**
+ * Fleet-tracking style marker: a dark glass disc ringed in the route's color with the truck icon, an
+ * arrow on the ring pointing where the truck is heading, and the truck number in a small chip.
+ */
+function truckIcon(color: string, truckNumber: number): L.DivIcon {
+  return L.divIcon({
+    className: 'truck-marker',
+    html:
+      `<span class="truck-marker__body" style="--route:${color}">` +
+      '<span class="truck-marker__heading"><span class="truck-marker__arrow"></span></span>' +
+      `<span class="truck-marker__disc">${TRUCK_SVG}</span>` +
+      `<span class="truck-marker__num">${truckNumber}</span>` +
+      '</span>',
+    iconSize: [TRUCK_SIZE, TRUCK_SIZE],
+    iconAnchor: [TRUCK_SIZE / 2, TRUCK_SIZE / 2],
+    tooltipAnchor: [TRUCK_SIZE / 2 + 4, 0],
+  });
+}
+
+/** Simulated time ahead (or behind) used to work out where a truck is heading. */
+const HEADING_LOOKAHEAD_MS = 60_000;
+
+/** Compass bearing in degrees (0 = north, clockwise) from one position to another. */
+function bearing(from: { lat: number; lon: number }, to: { lat: number; lon: number }): number | null {
+  const dy = to.lat - from.lat;
+  const dx = (to.lon - from.lon) * Math.cos((from.lat * Math.PI) / 180);
+  if (Math.abs(dx) < 1e-7 && Math.abs(dy) < 1e-7) return null;
+  return (Math.atan2(dx, dy) * 180) / Math.PI;
+}
 
 /** One Leaflet marker per truck, created once per solution and moved on every clock tick. */
 function TruckLayer({
@@ -190,30 +241,40 @@ function TruckLayer({
 }) {
   const map = useMap();
   const { t } = useI18n();
-  const markers = useRef<L.CircleMarker[]>([]);
+  const markers = useRef<L.Marker[]>([]);
+  const headings = useRef<number[]>([]);
+  const selectedRef = useRef(selected);
   const onSelectRef = useRef(onSelect);
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
 
+  /** Applies heading and selection to a marker's element (Leaflet rebuilds it every time it is added). */
+  const decorate = useRef((i: number, routeId: string) => {
+    const el = markers.current[i]?.getElement();
+    if (!el) return;
+    el.classList.toggle('is-selected', selectedRef.current === routeId);
+    const heading = el.querySelector<HTMLElement>('.truck-marker__heading');
+    if (heading) heading.style.transform = `rotate(${headings.current[i] ?? 0}deg)`;
+  });
+
   useEffect(() => {
-    // The trucks get their own pane and canvas, so moving them never redraws the routes underneath.
+    // The trucks get their own pane above the routes; moving a marker only changes its CSS transform,
+    // so the routes canvas underneath is never redrawn.
     const pane = map.getPane('trucks') ?? map.createPane('trucks');
-    pane.style.zIndex = '450';
-    const renderer = L.canvas({ pane: 'trucks' });
+    pane.style.zIndex = '640'; // above routes and markers (600), below tooltips (650)
     const layer = L.layerGroup().addTo(map);
+    headings.current = timelines.map(() => 0);
     markers.current = timelines.map((tl, i) => {
-      const marker = L.circleMarker([0, 0], {
+      const marker = L.marker([0, 0], {
         pane: 'trucks',
-        renderer,
-        radius: 6,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: routeColor(i),
-        fillOpacity: 1,
+        icon: truckIcon(routeColor(i), tl.route.truck_number),
+        keyboard: false,
+        riseOnHover: true,
       });
       marker.bindTooltip(`${t('res.col.truck')} ${tl.route.truck_number}`);
       marker.on('click', () => onSelectRef.current(tl.route.route_id));
+      marker.on('add', () => decorate.current(i, tl.route.route_id));
       return marker;
     });
     const visible = new Array<boolean>(timelines.length).fill(false);
@@ -223,8 +284,13 @@ function TruckLayer({
         const show = state.status === 'driving' || state.status === 'returning';
         const marker = markers.current[i];
         if (show) {
+          // Heading: towards where the truck will be a minute later (or from where it was, at the very end).
+          const ahead = truckStateAt(tl, time + HEADING_LOOKAHEAD_MS);
+          const deg = bearing(state, ahead) ?? bearing(truckStateAt(tl, time - HEADING_LOOKAHEAD_MS), state);
+          if (deg !== null) headings.current[i] = deg;
           marker.setLatLng([state.lat, state.lon]);
           if (!visible[i]) layer.addLayer(marker);
+          else decorate.current(i, tl.route.route_id);
         } else if (visible[i]) {
           layer.removeLayer(marker);
         }
@@ -240,7 +306,11 @@ function TruckLayer({
   }, [map, timelines, clock, t]);
 
   useEffect(() => {
-    timelines.forEach((tl, i) => markers.current[i]?.setRadius(selected === tl.route.route_id ? 8 : 6));
+    selectedRef.current = selected;
+    timelines.forEach((tl, i) => {
+      markers.current[i]?.setZIndexOffset(selected === tl.route.route_id ? 1000 : 0);
+      decorate.current(i, tl.route.route_id);
+    });
   }, [selected, timelines]);
 
   return null;
