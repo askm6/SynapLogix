@@ -1,0 +1,111 @@
+# Project Scope and Acceptance Criteria
+
+## Purpose
+
+Define the delivery-planning requirements for SynapLogix and how each
+requirement will be verified.
+
+The existing implementation and project report are drafts. Requirements
+must be checked against the assignment and recorded teacher clarifications.
+
+## Initial Working Scope
+
+The first integrated workflow will allow a user to:
+
+1. Import a small delivery dataset.
+2. Validate products, destinations, orders and order lines.
+3. Configure the fleet.
+4. Generate a delivery plan.
+5. Validate the resulting routes independently.
+6. Inspect and export the results.
+
+Development can begin with synthetic datasets and file-backed storage
+while the corrected teacher dataset is unavailable.
+
+## Requirements Review
+
+The following entries are proposed acceptance criteria.
+They must be checked against the assignment before being marked confirmed.
+
+| ID | Requirement | Acceptance criterion | Status |
+|---|---|---|---|
+| REQ-01 | Preserve imported order lines. | Repeated products on distinct lines retain their identity and quantities. | Pending confirmation |
+| REQ-02 | Reject invalid input clearly. | Invalid records identify the affected field and reason. | Pending confirmation |
+| REQ-03 | Respect vehicle capacity. | No accepted route exceeds the configured capacity. | Pending confirmation |
+| REQ-04 | Respect order availability and expiry. | Each delivery meets the agreed date and time boundaries. | Pending confirmation |
+| REQ-05 | Account for every order. | Each order is assigned exactly once or explicitly reported as unserved with a reason. | Pending confirmation |
+| REQ-06 | Validate solutions independently. | Deliberately invalid routes are rejected even when the optimizer reports success. | Pending confirmation |
+| REQ-07 | Present consistent results. | Route details and exported data refer to the same run and agree on values and units. | Pending confirmation |
+| REQ-08 | Accept the destination information allowed by the assignment. | A destination supplied with its distance from Mataró instead of GPS coordinates has an explicitly defined processing path; missing coordinates are not silently invented. | Input alternatives verified; handling pending |
+
+## Decisions Requiring Confirmation
+
+- Geographic coverage.
+- Manufacturing, availability and expiry calculations.
+- Whether one vehicle may perform multiple trips.
+- Priority between vehicle count, distance and delivery time.
+- Required learning component and its evaluation.
+- Whether OSRM, OR-Tools, Docker or deployment are mandatory.
+
+For each decision, record the source, agreed interpretation and date
+in `docs/decisions.md`.
+
+## Acceptance Examples
+
+These examples define expected behaviour. They do not claim that the
+current implementation has passed the checks.
+
+### AC-01 — Valid delivery
+
+**Given**
+- One order containing 60 product units.
+- One vehicle with a capacity of 100 units.
+- The order is available before departure.
+- The planned arrival is strictly before the delivery deadline.
+
+**When**
+The system generates and validates a delivery plan.
+
+**Then**
+- The order is assigned to exactly one vehicle.
+- Vehicle capacity is not exceeded.
+- The delivery meets the availability and expiry constraints.
+- The independent validator accepts the solution.
+- Displayed and exported results identify the same order and run.
+
+**Related requirements:** REQ-03, REQ-04, REQ-05, REQ-06, REQ-07.
+
+### AC-02 — Order exceeds vehicle capacity
+
+**Given**
+- One order containing 120 product units.
+- A homogeneous fleet with a capacity of 100 units per vehicle.
+- All input fields and references are valid.
+- An order cannot be split between vehicles.
+
+**When**
+The system evaluates whether the order can be served.
+
+**Then**
+- The order is reported as infeasible because it exceeds vehicle capacity.
+- It is not split, silently discarded or presented as delivered.
+- The result identifies the order and explains the reason.
+
+**Related requirements:** REQ-03, REQ-05.
+
+### AC-03 — Unknown product reference
+
+**Given**
+- An order line references product `P999`.
+- The supplied product catalogue does not contain `P999`.
+
+**When**
+The dataset is validated.
+
+**Then**
+- Validation reports the affected order line and product reference.
+- The error explains that the product does not exist in the catalogue.
+- The invalid dataset is not passed to the optimizer.
+- No successful delivery plan is presented for that invalid input.
+
+**Related requirement:** REQ-02.
