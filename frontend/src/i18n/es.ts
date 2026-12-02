@@ -61,7 +61,7 @@ export const es = {
   'kpi.lowerBoundHint': 'Ningún plan puede usar menos camiones que {n}.',
 
   'home.title': 'Panel de control',
-  'home.subtitle': 'Flota mínima y rutas de reparto de perecederos desde Mataró.',
+  'home.subtitle': 'Flota mínima y rutas de reparto de perecederos desde Mataró a toda la España peninsular.',
   'home.lastRun': 'Última ejecución',
   'home.noRuns': 'Todavía no hay ninguna ejecución. Elige un escenario y lanza la primera optimización.',
   'home.optimizeNow': 'Optimizar',
@@ -90,6 +90,7 @@ export const es = {
   'data.type.training': 'Entrenamiento',
   'data.type.real': 'Real',
   'data.viewOrders': 'Ver pedidos',
+  'data.deleteConfirm': '¿Eliminar el escenario «{name}» y sus pedidos? No se puede deshacer.',
   'data.orders.title': 'Pedidos de {name}',
   'data.col.order': 'Pedido',
   'data.col.date': 'Fecha',
@@ -218,8 +219,22 @@ export const es = {
   'res.validationFailed': 'El validador ha detectado restricciones incumplidas:',
   'res.depot': 'Mataró (depósito)',
 
+  'backend.offline':
+    'No se puede conectar con el servidor de SynapLogix ({url}). Comprueba que el backend está en marcha.',
+  'backend.contract': 'El servidor ha respondido con datos que no siguen el contrato de la API: {detail}',
+  'notFound.title': 'Página no encontrada',
+  'notFound.text': 'Esta dirección no existe en SynapLogix.',
+  'notFound.home': 'Volver al inicio',
+  'error.title': 'Algo ha fallado',
+  'error.text': 'Esta pantalla no se ha podido mostrar. Recarga la página o vuelve al inicio.',
+  'error.reload': 'Recargar',
+
   'map.title': 'Mapa y simulador',
   'map.toResults': 'Ver indicadores',
+  'map.roadsLoading': 'Trazando las rutas por carretera… {done} de {total} camiones.',
+  'map.roadsFailed':
+    'No se pudo obtener el trazado por carretera de {n} rutas (sin conexión con el servicio de rutas). Se muestran discontinuas entre paradas.',
+  'map.roadsRetry': 'Reintentar',
 
   'sim.title': 'Simulador',
   'sim.play': 'Reproducir',
@@ -249,6 +264,7 @@ export const es = {
   'cmp.chart': 'Gráfico',
   'cmp.capacity': 'Capacidad',
   'cmp.delete': 'Eliminar ejecución',
+  'cmp.deleteConfirm': '¿Eliminar la ejecución {id} y sus resultados? No se puede deshacer.',
 } as const;
 
 export type MessageKey = keyof typeof es;

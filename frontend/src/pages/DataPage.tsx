@@ -142,7 +142,11 @@ function ScenariosTab() {
                           size="sm"
                           variant="danger"
                           icon={<Trash2 className="size-4" />}
-                          onClick={() => remove.mutate(s.scenario_id)}
+                          onClick={() => {
+                            // Deleting removes the scenario and its orders (with the API, for good): ask first.
+                            if (window.confirm(t('data.deleteConfirm', { name: s.name })))
+                              remove.mutate(s.scenario_id);
+                          }}
                           aria-label={`${t('common.delete')} ${s.name}`}
                         />
                       )}
@@ -184,7 +188,7 @@ function CatalogTab() {
     { id: 'lon', header: t('data.col.lon'), value: (d) => d.longitude, align: 'right' },
   ];
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
       <Card title={t('catalog.products')}>
         {products.isLoading ? (
           <Spinner label={t('common.loading')} />

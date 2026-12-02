@@ -104,6 +104,9 @@ def truck_lower_bound(inst: Instance, feasible: list[str]) -> int:
 
 
 # ------------------------------------------------------------------------------ Clarke-Wright
+TIE_KM = 1e-9  # lengths closer than this are considered equal
+
+
 def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
     """Savings algorithm: start with one route per order and merge route ends while capacity and
     expiry are respected, in decreasing order of saving s(i, j) = d(0, i) + d(0, j) - d(i, j)."""
@@ -134,7 +137,9 @@ def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
         best = None
         for c in candidates:
             ok, km, _ = inst.evaluate(c)
-            if ok and (best is None or km < best[0]):
+            # Ties (a route and its reverse have the same length) keep the first candidate; the tolerance
+            # absorbs rounding so the TypeScript port makes the same choice.
+            if ok and (best is None or km < best[0] - TIE_KM):
                 best = (km, c)
         if best:
             merged = best[1]

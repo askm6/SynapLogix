@@ -1,8 +1,10 @@
 /**
  * Simulator model: each truck follows Mataró → stops → Mataró, with its departure, the estimated
  * arrival at each stop and its return taken from the solution. Between two points the position is
- * interpolated linearly in time (driving pauses and rests are spread over the segment).
+ * interpolated linearly in time (driving pauses and rests are spread over the segment): along the road path
+ * of that leg when it is known (see lib/roads.ts), otherwise on the straight line.
  */
+import { cumulativeLengths, pointAlong, type LatLon } from './roads';
 import type { RouteDetail } from '@/types/api';
 import type { Destination, Stop } from '@/types/entities';
 
@@ -14,10 +16,27 @@ export interface TimelinePoint {
   stop: number | null;
 }
 
+/** Road path of a route: one path per leg (points[i] → points[i + 1]) with its cumulative lengths. */
+export interface RoadPath {
+  legs: LatLon[][];
+  lengths: number[][];
+}
+
 export interface Timeline {
   route: RouteDetail;
   stops: Stop[];
   points: TimelinePoint[];
+  /** Real road path, once it is known. */
+  road?: RoadPath;
+}
+
+export function makeRoadPath(legs: LatLon[][]): RoadPath {
+  return { legs, lengths: legs.map(cumulativeLengths) };
+}
+
+/** Place ids of a route in driving order (depot, stops, depot): identifies its road path. */
+export function routeKey(timeline: Timeline, depotId = 'D000'): string {
+  return [depotId, ...timeline.stops.map((s) => s.destination_id), depotId].join('>');
 }
 
 export type TruckStatus = 'waiting' | 'driving' | 'returning' | 'done';
@@ -82,9 +101,14 @@ export function truckStateAt(timeline: Timeline, t: number): TruckState {
   const span = b.t - a.t;
   const k = span > 0 ? (t - a.t) / span : 1;
   const delivered = points.slice(1, i + 1).filter((p) => p.stop !== null).length;
+  const leg = timeline.road?.legs[i];
+  const [lat, lon] =
+    leg && leg.length > 1
+      ? pointAlong(leg, timeline.road!.lengths[i], k)
+      : [a.lat + (b.lat - a.lat) * k, a.lon + (b.lon - a.lon) * k];
   return {
-    lat: a.lat + (b.lat - a.lat) * k,
-    lon: a.lon + (b.lon - a.lon) * k,
+    lat,
+    lon,
     status: b.stop === null ? 'returning' : 'driving',
     delivered,
     next: b.stop === null ? null : stops[b.stop],

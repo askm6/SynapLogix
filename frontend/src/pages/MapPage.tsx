@@ -5,18 +5,30 @@
  * requested again (see useRun).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { BarChart3 } from 'lucide-react';
-import { Badge, Button, Card, Empty, Field, Notice, PageHeader, Select, Spinner } from '@/components/ui';
+import { useNavigate, useParams } from 'react-router';
+import { BarChart3, RotateCcw } from 'lucide-react';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Card,
+  Empty,
+  Field,
+  Notice,
+  PageHeader,
+  Select,
+  Spinner,
+} from '@/components/ui';
 import { Simulator } from '@/features/map/Simulator';
 import { useDestinations, useRun, useRuns } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
 import { useUi } from '@/app/store';
 import { buildTimelines } from '@/lib/simulation';
+import { useRoadTimelines } from '@/features/map/useRoadTimelines';
 
 /** Map height that fills the window below the header and the simulator controls. */
 function useMapHeight(): number {
-  const compute = () => Math.max(420, Math.round(window.innerHeight - 290));
+  const compute = () => Math.max(420, Math.round(window.innerHeight - 340));
   const [height, setHeight] = useState(compute);
   useEffect(() => {
     const onResize = () => setHeight(compute());
@@ -33,7 +45,9 @@ export function MapPage() {
   const runs = useRuns();
   const destinations = useDestinations();
   const { runId: lastRunId, setRunId } = useUi();
-  const runId = params.runId ?? lastRunId ?? runs.data?.[0]?.run_id ?? null;
+  // The remembered run is used only while it still exists (it may have been deleted or the demo reset).
+  const rememberedRun = runs.data?.some((r) => r.run_id === lastRunId) ? lastRunId : null;
+  const runId = params.runId ?? rememberedRun ?? runs.data?.[0]?.run_id ?? null;
   const run = useRun(runId);
   const [selected, setSelected] = useState<string | null>(null);
   const mapHeight = useMapHeight();
@@ -44,7 +58,17 @@ export function MapPage() {
     [detail, destinations.data],
   );
 
+  const roads = useRoadTimelines(timelines);
+
   if (runs.isLoading) return <Spinner label={t('common.loading')} />;
+  // A failed load is not the same as "no runs yet": say so instead of showing the empty state.
+  if (runs.isError)
+    return (
+      <>
+        <PageHeader title={t('map.title')} />
+        <Notice tone="danger">{t('common.error')}</Notice>
+      </>
+    );
   if (!runId) {
     return (
       <>
@@ -52,9 +76,9 @@ export function MapPage() {
         <Card>
           <Empty
             action={
-              <Link to="/optimizacion">
-                <Button variant="primary">{t('res.goOptimize')}</Button>
-              </Link>
+              <ButtonLink to="/optimizacion" variant="primary">
+                {t('res.goOptimize')}
+              </ButtonLink>
             }
           >
             {t('res.noRuns')}
@@ -96,9 +120,13 @@ export function MapPage() {
                 ))}
               </Select>
             </Field>
-            <Link to={`/resultados/${runId}`} className="self-end">
-              <Button icon={<BarChart3 className="size-4" />}>{t('map.toResults')}</Button>
-            </Link>
+            <ButtonLink
+              to={`/resultados/${runId}`}
+              className="self-end"
+              icon={<BarChart3 className="size-4" />}
+            >
+              {t('map.toResults')}
+            </ButtonLink>
           </>
         }
       />
@@ -107,14 +135,35 @@ export function MapPage() {
       ) : !detail || !destinations.data ? (
         <Spinner label={t('common.loading')} />
       ) : (
-        <Simulator
-          key={detail.run.run_id}
-          timelines={timelines}
-          destinations={destinations.data}
-          selected={selected}
-          onSelect={setSelected}
-          mapHeight={mapHeight}
-        />
+        <div className="flex flex-col gap-3">
+          {roads.ready + roads.failed.size < roads.total && (
+            <Notice tone="info">{t('map.roadsLoading', { done: roads.ready, total: roads.total })}</Notice>
+          )}
+          {roads.failed.size > 0 && (
+            <Notice tone="warn">
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {t('map.roadsFailed', { n: roads.failed.size })}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<RotateCcw className="size-3.5" />}
+                  onClick={roads.retry}
+                >
+                  {t('map.roadsRetry')}
+                </Button>
+              </span>
+            </Notice>
+          )}
+          <Simulator
+            key={detail.run.run_id}
+            timelines={roads.timelines}
+            failed={roads.failed}
+            destinations={destinations.data}
+            selected={selected}
+            onSelect={setSelected}
+            mapHeight={mapHeight}
+          />
+        </div>
       )}
     </>
   );

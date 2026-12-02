@@ -45,7 +45,7 @@ function FilePicker({
     <Field label={label} htmlFor={id}>
       <label
         htmlFor={id}
-        className="glass flex cursor-pointer items-center gap-3 rounded-xl border-dashed px-4 py-4 text-sm text-muted hover:text-fg"
+        className="glass-subtle flex cursor-pointer items-center gap-3 rounded-2xl border-dashed px-5 py-5 text-sm text-muted hover:text-fg"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -117,16 +117,20 @@ export function ImportPanel() {
         setErrors(result.errors);
         if (!result.errors.length) setPending({ kind, rows: result.rows });
       } else {
+        // The catalogs may still be loading when a file is dropped right after opening the screen: wait for
+        // them, or every valid identifier would be reported as unknown.
+        const destinationList = destinations.data ?? (await destinations.refetch()).data ?? [];
         const orders = validateOrders(main.header, main.rows, {
-          destinationIds: new Set(destinations.data?.map((d) => d.destination_id)),
+          destinationIds: new Set(destinationList.map((d) => d.destination_id)),
         });
         let lineErrors: RowError[] = [];
         let lines: OrderLine[] = [];
         if (next.lines) {
           const linesFile = await readTable(next.lines);
+          const productList = products.data ?? (await products.refetch()).data ?? [];
           const result = validateOrderLines(linesFile.header, linesFile.rows, {
             orderIds: new Set(main.rows.map((r) => (r.order_id ?? '').trim())),
-            productIds: new Set(products.data?.map((p) => p.product_id)),
+            productIds: new Set(productList.map((p) => p.product_id)),
           });
           lineErrors = result.errors.map((e) => ({ ...e, field: `order_lines.${e.field}` }));
           lines = result.rows;
@@ -179,7 +183,7 @@ export function ImportPanel() {
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">{t('import.expected')}</span>
           {expected.map((cols) => (
-            <code key={cols[0]} className="glass block overflow-x-auto rounded-lg px-3 py-2 text-xs text-fg">
+            <code key={cols.join(";")} className="glass-subtle block overflow-x-auto rounded-xl px-3 py-2 text-xs text-fg">
               {cols.join(';')}
             </code>
           ))}
