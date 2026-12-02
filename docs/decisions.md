@@ -20,6 +20,7 @@ that a requirement has been confirmed.
 | DEC-06 | Optimization objective | Fleet minimization is stated in the assignment; the full ordering of objectives is not explicit. | Partially verified |
 | DEC-07 | Learning component | An AI prototype is required, but the reviewed assignment does not specify a mandatory learning model. | Supplementary instructions to be checked |
 | DEC-08 | Required technologies | The reviewed assignment does not explicitly require OSRM, OR-Tools, Docker or deployment. | Supplementary instructions to be checked |
+| DEC-09 | Destinations without GPS coordinates | The assignment permits GPS coordinates or distance from Mataró; the frontend currently requires coordinates. | Input alternatives verified; handling pending |
 
 ## Recording a Confirmed Decision
 

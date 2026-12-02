@@ -109,3 +109,76 @@ The dataset is validated.
 - No successful delivery plan is presented for that invalid input.
 
 **Related requirement:** REQ-02.
+
+### AC-04 — Repeated product on distinct order lines
+
+**Given**
+- Product `P001` exists in the catalogue.
+- Order `O001` contains these two distinct lines:
+
+| Order ID | Line number | Product ID | Quantity |
+|---|---|---|---|
+| O001 | 1 | P001 | 20 |
+| O001 | 2 | P001 | 30 |
+
+**When**
+The dataset is imported and the order is retrieved.
+
+**Then**
+- Both lines are preserved with their original identifiers and quantities.
+- The total order quantity is 50 units.
+- Neither line is rejected merely because the product appears twice.
+- Neither line silently overwrites the other.
+
+**Related requirement:** REQ-01.
+
+**Basis:** the provisional v2 source identifies order lines by
+`IdPedido` and `NumeroLinea`. This mapping must be rechecked when the
+corrected source is supplied.
+
+### AC-05 — Destination supplied without GPS coordinates
+
+**Given**
+- Destination `D_TEST` has a valid identifier and name.
+- Its distance from Mataró is 50 km.
+- No GPS coordinates are supplied.
+- This input alternative is permitted by the assignment.
+
+**When**
+The destination is processed for delivery planning.
+
+**Then**
+- The supplied distance is preserved.
+- GPS coordinates and distances between destinations are not invented.
+- Any operation requiring unavailable geographic information identifies
+  the missing information clearly.
+- The system follows the agreed handling policy for distance-only inputs.
+
+**Related requirement:** REQ-08.
+
+**Source:** P1 Enunciado, “Supuestos a tener en cuenta”,
+“Información de entrada”, “Destinos de reparto”.
+
+**Status:** partially specified. Full acceptance remains pending until
+the handling policy is agreed. Rejecting all distance-only inputs does
+not demonstrate compliance with the assignment.
+
+## Requirement Traceability
+
+Assignment references refer to P1 Enunciado, available in Classroom
+under Act 1. Proposed engineering requirements are identified separately
+from explicit assignment rules.
+
+| Requirement | Source or rationale | Acceptance example | Remaining work |
+|---|---|---|---|
+| REQ-01 | Provisional v2 source: order lines identified by `IdPedido` and `NumeroLinea`. | AC-04 | Recheck the mapping against the corrected source. |
+| REQ-02 | Proposed engineering requirement: detect invalid data before optimization. | AC-03 | Agree validation and import failure behaviour. |
+| REQ-03 | Assignment: fleet assumptions specify a predefined vehicle capacity. | AC-01, AC-02 | Verify implementation against the examples. |
+| REQ-04 | Assignment: delivery must precede expiry; manufacturing starts the day after receipt. | AC-01 | Clarify availability and exact time boundaries; add boundary cases. |
+| REQ-05 | Assignment: each order is delivered using one vehicle. Explicit reporting of unserved orders is a proposed engineering requirement. | AC-01, AC-02 | Add missing-order and duplicate-assignment checks. |
+| REQ-06 | Proposed engineering requirement: check solutions independently of the optimizer. | AC-01 | Add a deliberately invalid solution to verify rejection. |
+| REQ-07 | Proposed engineering requirement: keep displayed and exported results consistent. | AC-01 | Compare individual fields and units during integration testing. |
+| REQ-08 | Assignment: destinations may provide distance from Mataró or GPS coordinates. | AC-05 | Agree the distance-only handling policy. |
+
+These examples define acceptance expectations. They do not constitute
+evidence that the implementation has passed them.
