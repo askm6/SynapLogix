@@ -1,5 +1,5 @@
 {
- "machine": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel · Python 3.14.0",
+ "machine": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel · Python 3.13.2",
  "fleet": {
   "capacity_units": 60000,
   "speed_kmh": 70,
@@ -36,12 +36,12 @@
    },
    "errors": [],
    "seconds": {
-    "data_generation": 0.003491139999914594,
-    "distance_matrix": 0.001936440000008588,
-    "dates": 0.003578480000032869,
-    "clarke_wright": 0.0022048999998332875,
-    "simulated_annealing": 10.00011220000033,
-    "validation": 0.00024059999996097758
+    "data_generation": 0.007964760001050309,
+    "distance_matrix": 0.003617320000194013,
+    "dates": 0.004462579998653382,
+    "clarke_wright": 0.004011339996941388,
+    "simulated_annealing": 10.000159999995958,
+    "validation": 0.0002594200079329312
    }
   },
   "S2": {
@@ -87,12 +87,12 @@
    },
    "errors": [],
    "seconds": {
-    "data_generation": 0.02487568000005922,
-    "distance_matrix": 0.003169140000045445,
-    "dates": 0.016628760000094188,
-    "clarke_wright": 0.04227888000004896,
-    "simulated_annealing": 30.00042089999988,
-    "validation": 0.0015983800000867632
+    "data_generation": 0.025802459998521952,
+    "distance_matrix": 0.0024228399968706073,
+    "dates": 0.016177580005023628,
+    "clarke_wright": 0.03786174000124447,
+    "simulated_annealing": 30.000487700017402,
+    "validation": 0.000991800002520904
    }
   },
   "S3": {
@@ -148,54 +148,54 @@
    },
    "errors": [],
    "seconds": {
-    "data_generation": 0.04607317999998486,
-    "distance_matrix": 0.0024779000001217354,
-    "dates": 0.03335591999993994,
-    "clarke_wright": 0.2446135599999252,
-    "simulated_annealing": 60.00134560000015,
-    "validation": 0.005970260000049165
+    "data_generation": 0.06675049999612384,
+    "distance_matrix": 0.002473980007926002,
+    "dates": 0.03980985999805853,
+    "clarke_wright": 0.26975508000468834,
+    "simulated_annealing": 60.00129280000692,
+    "validation": 0.002461560006486252
    }
   }
  },
  "scalability": [
   {
    "orders": 50,
-   "clarke_wright_seconds": 0.005240999999841733,
+   "clarke_wright_seconds": 0.004433199996128678,
    "clarke_wright_trucks": 25,
    "simulated_annealing_trucks": 24,
    "lower_bound": 21
   },
   {
    "orders": 100,
-   "clarke_wright_seconds": 0.01366809999990437,
+   "clarke_wright_seconds": 0.010265199991408736,
    "clarke_wright_trucks": 47,
    "simulated_annealing_trucks": 42,
    "lower_bound": 37
   },
   {
    "orders": 200,
-   "clarke_wright_seconds": 0.055111199999828386,
+   "clarke_wright_seconds": 0.041232400020817295,
    "clarke_wright_trucks": 95,
    "simulated_annealing_trucks": 84,
    "lower_bound": 76
   },
   {
    "orders": 300,
-   "clarke_wright_seconds": 0.10723979999966105,
+   "clarke_wright_seconds": 0.16184389998670667,
    "clarke_wright_trucks": 145,
    "simulated_annealing_trucks": 131,
    "lower_bound": 121
   },
   {
    "orders": 400,
-   "clarke_wright_seconds": 0.15245400000003428,
+   "clarke_wright_seconds": 0.28114690000074916,
    "clarke_wright_trucks": 194,
    "simulated_annealing_trucks": 172,
    "lower_bound": 154
   },
   {
    "orders": 500,
-   "clarke_wright_seconds": 0.2671511000003193,
+   "clarke_wright_seconds": 0.25661959999706596,
    "clarke_wright_trucks": 227,
    "simulated_annealing_trucks": 207,
    "lower_bound": 190
