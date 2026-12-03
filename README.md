@@ -37,7 +37,9 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 |------|--------|
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
-| REST API (FastAPI), database, OSRM, OR-Tools, Docker Compose | Not started |
+| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; first application table: `ConfiguracionesFlota` |
+| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database and the fleet configurations (`GET /fleet`, `GET /fleet/current`, `POST /fleet`); the Data and Fleet screens work against it. Imports, generation, optimization and results are next |
+| OSRM, OR-Tools | Not started |
 
 ### Calculation core
 
@@ -54,9 +56,29 @@ The calculation core lives in `backend/synaplogix`:
 
 The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with OpenStreetMap tiles). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. Until the API exists it runs on its own: a mock service layer with the same entities and endpoints as the planned API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend has to implement.
 
+### Backend and database
+
+The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
+
+The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads and the fleet configurations of the API contract, and the interactive documentation at `/docs`. Invalid input is answered with `422` and `{"detail": {"message", "field"}}`, the error format of the contract. Schema changes go through Alembic migrations (`backend/migrations`); the application's own tables are added there without changing the class tables, starting with `ConfiguracionesFlota` (migration `0002`).
+
+How the catalog reads map the class tables to the contract:
+
+| Endpoint | From | Mapping |
+|----------|------|---------|
+| `GET /products` | `Productos` | Identifiers as text; price, manufacturing and shelf-life days as stored |
+| `GET /destinations` | `Destinos`, `Provincias` | Name `"<Direccion>, <Ciudad> (<Provincia>)"`, latitude and longitude; the depot Mataró (`D000`), which the class database does not have, is added first |
+| `GET /scenarios` | `Pedidos`, `LineasPedido` | The class orders form one real scenario, `BDIA` ("BDIADelivery"); scenarios created by the application will have their own tables |
+| `GET /orders?scenario_id=BDIA` | `Pedidos` | `order_date` is the date of `FechaPedido` (the time stays in the database while DEC-04 is pending) |
+| `GET /orders/lines?scenario_id=BDIA` | `LineasPedido` | Each line keeps its `line_number`, so a product repeated within an order stays on separate lines |
+
+An unknown scenario answers `404` with `{"detail": {"message": ..., "field": "scenario_id"}}`.
+
+The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists every configuration, newest first; `GET /fleet/current` returns the most recent one; `POST /fleet` saves a new one, which becomes current, and answers `201` with its `fleet_id` (`F` and three digits). They apply the same rules as the Fleet screen: capacity a positive whole number, speed and cost per km above 0, driving-hours limit above 0 or `null`, and no other fields.
+
 ### Not implemented yet
 
-The REST API (FastAPI), the database, the OSRM routing engine, the OR-Tools solver and the Docker Compose setup. The project report plans PostgreSQL with the data model of its section 4.4; the class database (`BDIADelivery`, SQL Server) uses a different model in Spanish, so the backend will have to choose one and adapt the other.
+The remaining endpoints of the API contract (imports, generation, optimization and results), the OSRM routing engine and the OR-Tools solver.
 
 ## Repository structure
 
@@ -71,10 +93,27 @@ backend/
   benchmark.py           scenarios S1-S3 and scalability test (writes benchmark_results.json)
   benchmark_results.json results of the latest benchmark run
   measure_coverage.py    line coverage of the calculation core
-  app/                   REST API (planned): api, core, optim and db packages
+  app/
+    main.py              FastAPI application: CORS, GET /health and the routers
+    api/catalog.py       GET /products, /destinations, /scenarios, /orders, /orders/lines
+    api/fleet.py         GET /fleet, GET /fleet/current, POST /fleet
+    api/schemas.py       response models of the API contract
+    core/config.py       settings from .env (database connection, CORS)
+    db/models.py         SQLAlchemy models of the six class tables and the application tables
+    db/session.py        engine and per-request session
+  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 adds ConfiguracionesFlota
+  scripts/
+    restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak, stamps the baseline and applies the migrations
+    verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump
+database/
+  README.md              tables of BDIADelivery, backups and schema changes
+  backups/               class backup (.bak), never committed
+  class/                 the class SQL Server script (schema reference)
 data/
   destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047): all of mainland Spain
-docs/                    project documentation (planned)
+docs/
+  requirements.md, decisions.md, data/schema-mapping.md
+  diagrams/              figures 2 (architecture) and 3 (entity-relationship), .dot sources, SVG and PNG
 frontend/
   src/                   screens, map and simulator, service layer (HTTP and mock), types and texts
   e2e/                   Playwright acceptance tests (scenarios E1 and E5)
@@ -98,6 +137,22 @@ python -m pytest -q                  # unit tests
 python measure_coverage.py           # line coverage of the calculation core
 python benchmark.py                  # scenarios S1-S3 and scalability (about 4 minutes)
 ```
+
+### Database and API
+
+You need Docker Desktop and the **ODBC Driver 18 (or 17) for SQL Server**, and the class backup `BDIADelivery_SQLServer.bak`.
+
+```bash
+cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong password
+cp <path>/BDIADelivery_SQLServer.bak database/backups/
+docker compose up -d db              # SQL Server 2022 on port 1433
+python backend/scripts/restore_class_db.py   # restores BDIADelivery, stamps the baseline, applies the migrations
+python backend/scripts/verify_class_db.py    # checks that it is the complete and correct class database
+cd backend
+uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
+```
+
+If port 8000 is taken on your machine, start the API with `--port 8001` and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Tests marked as database tests are skipped when SQL Server is not running.
 
 ### Web interface
 

@@ -40,6 +40,14 @@ export function makeFormat(language: Language) {
     maximumFractionDigits: 0,
     useGrouping: 'always',
   });
+  // Unit prices keep their cents (6,15 €); totals are rounded to whole euros.
+  const price = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: 'always',
+  });
   const pct = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
   const dateTime = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
@@ -63,6 +71,7 @@ export function makeFormat(language: Language) {
     km: (x: number) => `${n0.format(x)} km`,
     hours: (x: number) => `${n1.format(x)} h`,
     eur: (x: number) => eur.format(x),
+    price: (x: number) => price.format(x),
     pct: (x: number) => pct.format(x),
     seconds: (x: number) => `${x < 1 ? number(2).format(x) : n1.format(x)} s`,
     dateTime: (iso: string) => dateTime.format(parse(iso)),

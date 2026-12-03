@@ -5,8 +5,10 @@
 This document records verified source structures and proposed mappings
 to the application model.
 
-The supplied database versions are provisional. SQL definitions have
-been inspected without executing the scripts or restoring the backup.
+The application database is the class database `BDIADelivery` on
+SQL Server 2022 (decision DEC-10). The class backup
+`BDIADelivery_SQLServer.bak` was restored and verified on 2026-12-03;
+see [database/README.md](../../database/README.md).
 
 ## Orders and Order Lines
 
@@ -37,6 +39,13 @@ Each order line carries its parent order identifier in `IdPedido`.
 Application field names are proposed and must be coordinated with the
 shared contracts.
 
+Implemented in `backend/app/api/catalog.py` (2026-12-03): identifiers are
+returned as text, `line_number` is part of every order line, and the
+order date is returned as a date while the time-of-day rules (DEC-04) are
+pending. The class database has no depot and no scenarios: the API adds the
+depot Mataró (`D000`) to the destinations and exposes the class orders as
+one real scenario, `BDIA`.
+
 ## Repeated Products
 
 Two lines may reference the same product while having different line
@@ -54,7 +63,9 @@ incorrectly treat these records as duplicates.
 - `bdiadelivery_story (1).sql`
 - `BDIADelivery_MySQL.sql` from the supplied archive
 
-The `BDIADelivery_SQLServer.bak` backup has not been restored or verified.
+The `BDIADelivery_SQLServer.bak` backup was restored in SQL Server 2022 on
+2026-12-03. Every row of its six tables (29,869 in total) is identical to
+the MySQL dump; `backend/scripts/verify_class_db.py` repeats the check.
 
 ## Order Line Constraints
 
@@ -67,8 +78,10 @@ The inspected SQL Server scripts and MySQL dump declare these rules:
 | IdProducto | Must reference an existing record in Productos. |
 | Cantidad | Required integer between 1 and 500, inclusive. |
 
-These findings describe the SQL definitions. Enforcement has not been
-verified against a running database.
+Verified on the restored database (2026-12-03): these constraints exist,
+are enabled and trusted, and no row violates them. Of the 17,689 order
+lines, 1,130 order/product pairs appear on more than one line, so the
+repeated-product rule below applies to real data.
 
 ## Import Validation Examples
 
@@ -168,7 +181,13 @@ field. Do not invent a source mapping for `km_from_mataro`.
 - Both sources allow null values in the separate `Latitud` and
   `Longitud` columns.
 
-Before implementing conversion, verify coordinate order, spatial
+Verified on 2026-12-03: in SQL Server, `Coordenadas.Lat` and
+`Coordenadas.Long` equal `Latitud` and `Longitud` for all 1,500
+destinations, with SRID 4326. The MySQL dump writes each point as
+`POINT(longitude latitude)` with `axis-order=long-lat`. No destination has
+null coordinates.
+
+For other sources, before implementing conversion, verify coordinate order, spatial
 reference and consistency with any separately supplied coordinates.
 
 Missing or conflicting coordinates must produce an explicit validation

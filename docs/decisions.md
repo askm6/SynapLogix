@@ -21,6 +21,7 @@ that a requirement has been confirmed.
 | DEC-07 | Learning component | An AI prototype is required, but the reviewed assignment does not specify a mandatory learning model. | Supplementary instructions to be checked |
 | DEC-08 | Required technologies | The reviewed assignment does not explicitly require OSRM, OR-Tools, Docker or deployment. | Supplementary instructions to be checked |
 | DEC-09 | Destinations without GPS coordinates | The assignment permits GPS coordinates or distance from Mataró; the frontend currently requires coordinates. | Input alternatives verified; handling pending |
+| DEC-10 | Database engine | The class database BDIADelivery on SQL Server 2022 replaces the PostgreSQL database planned in the P1 report. | Confirmed |
 
 ## Recording a Confirmed Decision
 
@@ -112,3 +113,26 @@ any restriction with the teacher. Coordinates and inter-destination
 distances must not be silently invented.
 
 Status: accepted input alternatives verified; implementation approach pending.
+
+### DEC-10 — Database engine
+
+- **Decision ID:** DEC-10
+- **Source:** team decision, 2026-12-03, based on the class database
+  BDIADelivery supplied as a SQL Server backup, a MySQL dump and the
+  creation scripts.
+- **Agreed interpretation:** the application database is BDIADelivery on
+  SQL Server 2022, restored from `BDIADelivery_SQLServer.bak` and run with
+  Docker Compose. It replaces the PostgreSQL database and the data model of
+  section 4.4 planned in the P1 report. The class tables keep their names
+  and columns; the API translates them to the contract of the frontend
+  (docs/data/schema-mapping.md), and the tables the application adds go
+  through Alembic migrations.
+- **Acceptance example:** `backend/scripts/verify_class_db.py` reports 47
+  provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders
+  and 17,689 order lines, every constraint enabled and trusted, no orphan
+  rows, and every row identical to the MySQL dump.
+- **Affected requirements:** data storage and import (CU-01, RF-01 to RF-04).
+- **Affected implementation and documentation:** `docker-compose.yml`,
+  `backend/app`, `backend/migrations`, `backend/scripts`, `database/README.md`,
+  `docs/data/schema-mapping.md`, `docs/diagrams` (figures 2 and 3), README.
+- **Confirmation date:** 2026-12-03.

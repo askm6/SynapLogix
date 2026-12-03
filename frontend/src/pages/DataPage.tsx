@@ -175,7 +175,7 @@ function CatalogTab() {
       id: 'price',
       header: t('data.col.price'),
       value: (p) => p.sale_price,
-      render: (p) => `${f.dec(p.sale_price)} €`,
+      render: (p) => f.price(p.sale_price),
       align: 'right',
     },
     { id: 'mf', header: t('data.col.manufacturing'), value: (p) => p.manufacturing_days, align: 'right' },

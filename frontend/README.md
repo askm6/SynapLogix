@@ -147,7 +147,7 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 | `GET /destinations` | — | `Destination[]` (includes the depot, `D000`) |
 | `POST /destinations/import` | `Destination[]` | `ImportResult`. Upsert by `destination_id`; the depot `D000` is never replaced |
 | `GET /orders?scenario_id=` | — | `Order[]` |
-| `GET /orders/lines?scenario_id=` | — | `OrderLine[]` |
+| `GET /orders/lines?scenario_id=` | — | `OrderLine[]`, each with its `line_number` (a product may appear on several lines of an order) |
 | `POST /orders/import` | `{scenario: {name, type}, orders, order_lines}` | `ImportResult & {scenario}` |
 | `GET /scenarios` | — | `ScenarioSummary[]` (scenario plus `n_orders`, `n_lines`, `total_units`) |
 | `POST /scenarios/generate` | `{name, n_orders, mean_lines, max_units, seed}` | `ScenarioSummary` |
@@ -172,7 +172,7 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 
 ## Connecting the backend
 
-1. Implement the endpoints of the table above in FastAPI, with the bodies and responses of `src/types/api.ts` (snake_case, naive ISO date-times).
+1. Implement the endpoints of the table above in FastAPI, with the bodies and responses of `src/types/api.ts` (snake_case, naive ISO date-times). The data comes from the class database BDIADelivery on SQL Server ([database/README.md](../database/README.md)); its Spanish tables map to these entities as described in [docs/data/schema-mapping.md](../docs/data/schema-mapping.md).
 2. Allow the frontend's origin in CORS (`http://localhost:5173` in development).
 3. In `frontend/.env`, set `VITE_USE_MOCKS=false` and `VITE_API_URL` to the API address, and restart `npm run dev`.
 4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. The mock service is the reference behaviour: catalog imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
