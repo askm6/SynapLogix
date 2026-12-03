@@ -20,6 +20,7 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
   const routes = new Map(detail.routes.map((r) => [r.route_id, r]));
   const header = [
     'run_id',
+    'route_id',
     'truck_number',
     'route_km',
     'route_duration_h',
@@ -44,6 +45,7 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
     const r = routes.get(s.route_id)!;
     return [
       detail.run.run_id,
+      r.route_id,
       r.truck_number,
       r.km,
       r.duration_h,
