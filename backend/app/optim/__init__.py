@@ -1,5 +1,4 @@
-"""Clarke-Wright, OR-Tools, the simulated annealing metaheuristic and the solution validator.
-
-The current implementation lives in synaplogix.routing and will move here
-when the REST API is integrated.
+"""Optimization runs of the API: background execution and storage (runs.py) and the OR-Tools model
+(ortools_vrp.py). Clarke-Wright, the simulated annealing, the validator and the indicators come from the
+calculation core, synaplogix.routing.
 """

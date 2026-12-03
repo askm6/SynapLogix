@@ -19,7 +19,8 @@ export const httpApi: Api = {
   },
   scenarios: {
     list: () => http.get('/scenarios', schema.scenarioSummariesSchema),
-    generate: (request) => http.post('/scenarios/generate', schema.scenarioSummarySchema, request),
+    // Up to 5,000 orders of 500 lines: the server needs up to about half a minute to store them.
+    generate: (request) => http.post('/scenarios/generate', schema.scenarioSummarySchema, request, 120_000),
     remove: (scenarioId) => http.delete(`/scenarios/${encodeURIComponent(scenarioId)}`),
   },
   fleet: {

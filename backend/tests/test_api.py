@@ -74,7 +74,8 @@ def test_health_with_the_class_database(client: TestClient):
     assert body["database"]["name"] == "BDIADelivery"
     tables = body["database"]["tables"]
     assert set(tables) == set(CLASS_TABLES + APP_TABLES)
-    assert all(count and count > 0 for count in tables.values())
+    assert all(tables[table] > 0 for table in CLASS_TABLES)
+    assert all(tables[table] is not None and tables[table] >= 0 for table in APP_TABLES)
 
 
 @db

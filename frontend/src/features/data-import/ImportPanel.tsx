@@ -146,18 +146,21 @@ export function ImportPanel() {
 
   async function submit() {
     if (!pending) return;
-    if (pending.kind === 'products') setSuccess((await importProducts.mutateAsync(pending.rows)).imported);
-    else if (pending.kind === 'destinations')
-      setSuccess((await importDestinations.mutateAsync(pending.rows)).imported);
+    let result;
+    if (pending.kind === 'products') result = await importProducts.mutateAsync(pending.rows);
+    else if (pending.kind === 'destinations') result = await importDestinations.mutateAsync(pending.rows);
     else {
-      const result = await importOrders.mutateAsync({
+      const orders = await importOrders.mutateAsync({
         scenario: { name: scenarioName.trim() || files.main?.name || 'Importado', type: scenarioType },
         orders: pending.orders,
         order_lines: pending.lines,
       });
-      if (result.scenario) setScenarioId(result.scenario.scenario_id);
-      setSuccess(result.imported);
+      if (orders.scenario) setScenarioId(orders.scenario.scenario_id);
+      result = orders;
     }
+    // The API validates again and imports nothing if any row fails: show its errors like the local ones.
+    if (result.errors.length) setErrors(result.errors);
+    else setSuccess(result.imported);
     setPending(null);
   }
 
