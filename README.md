@@ -38,7 +38,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
-| REST API (FastAPI) | Started: `GET /health`, the catalog (`/products`, `/destinations`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`) and optimization with its results (`POST /optimize`, `/results`); the Data, Fleet, Optimization, Results and Map screens work against it. The three imports are next |
+| REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalog and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
 | OSRM | Not started: distances are Haversine × 1.25 |
 
@@ -67,8 +67,8 @@ How the catalog reads map the class tables to the contract:
 
 | Endpoint | From | Mapping |
 |----------|------|---------|
-| `GET /products` | `Productos` | Identifiers as text; price, manufacturing and shelf-life days as stored |
-| `GET /destinations` | `Destinos`, `Provincias` | Name `"<Direccion>, <Ciudad> (<Provincia>)"`, latitude and longitude; the depot Mataró (`D000`), which the class database does not have, is added first |
+| `GET /products` | `Productos`, `ProductosImportados` | Identifiers as text; price, manufacturing and shelf-life days as stored; imported products after the class ones, and an imported row with a class identifier replaces that product |
+| `GET /destinations` | `Destinos`, `Provincias`, `DestinosImportados` | Name `"<Direccion>, <Ciudad> (<Provincia>)"`, latitude and longitude; the depot Mataró (`D000`), which the class database does not have, is added first |
 | `GET /scenarios` | `Escenarios`, with counts from `Pedidos`/`LineasPedido` and `PedidosEscenario`/`LineasPedidoEscenario` | The class orders form the fixed real scenario `BDIA` ("BDIADelivery"), listed last; generated scenarios come first, newest first |
 | `GET /orders?scenario_id=` | `Pedidos` (BDIA) or `PedidosEscenario` | Class orders keep their number (`"25"`), generated ones are `ORD0001`, ...; `order_date` is the date of `FechaPedido` (the class time stays in the database while DEC-04 is pending) |
 | `GET /orders/lines?scenario_id=` | `LineasPedido` or `LineasPedidoEscenario` | Each line keeps its `line_number`, so a product repeated within an order stays on separate lines |
@@ -77,7 +77,9 @@ An unknown scenario answers `404` with `{"detail": {"message": ..., "field": "sc
 
 The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists every configuration, newest first; `GET /fleet/current` returns the most recent one; `POST /fleet` saves a new one, which becomes current, and answers `201` with its `fleet_id` (`F` and three digits). They apply the same rules as the Fleet screen: capacity a positive whole number, speed and cost per km above 0, driving-hours limit above 0 or `null`, and no other fields.
 
-**Generated scenarios.** `POST /scenarios/generate` (`{name, n_orders, mean_lines, max_units, seed}`, the limits of the generator form) creates a training scenario `GEN0001`, `GEN0002`, ... with the rules of the core generator (`synaplogix.data.generate_orders`, RF-05) over the class catalog: `mean_lines` ± 50 % lines of distinct class products per order, 1 to `max_units` units per line, dated 12 or 11 November 2026, for one of the class customers 1 to 120 and a random class destination. The same parameters and seed always give the same orders. They are stored in `PedidosEscenario` and `LineasPedidoEscenario`, sent to SQL Server as JSON and unpacked with `OPENJSON` (500,000 lines take about 6 s; the largest scenario the form allows, 5,000 orders of about 500 lines, about 26 s, so the interface waits up to 2 minutes for this call). `DELETE /scenarios/{id}` deletes a generated scenario with its orders and runs; `BDIA` and scenarios with a run in progress answer `409`. Under the literal expiry rule, orders with many lines are rarely deliverable in time with the class catalog (its manufacturing times reach 15 days); with a few lines per order most are.
+**Generated scenarios.** `POST /scenarios/generate` (`{name, n_orders, mean_lines, max_units, seed}`, the limits of the generator form) creates a training scenario `GEN0001`, `GEN0002`, ... with the rules of the core generator (`synaplogix.data.generate_orders`, RF-05) over the catalog (class plus imported rows): `mean_lines` ± 50 % lines of distinct products per order, 1 to `max_units` units per line, dated 12 or 11 November 2026, for one of the class customers 1 to 120 and a random destination. The same parameters and seed always give the same orders. They are stored in `PedidosEscenario` and `LineasPedidoEscenario`, sent to SQL Server as JSON and unpacked with `OPENJSON` (500,000 lines take about 6 s; the largest scenario the form allows, 5,000 orders of about 500 lines, about 26 s, so the interface waits up to 2 minutes for this call). `DELETE /scenarios/{id}` deletes a generated scenario with its orders and runs; `BDIA` and scenarios with a run in progress answer `409`. Under the literal expiry rule, orders with many lines are rarely deliverable in time with the class catalog (its manufacturing times reach 15 days); with a few lines per order most are.
+
+**Imports.** `POST /products/import` and `POST /destinations/import` take the rows of a file and add or update them by identifier, never deleting (RF-01, RF-02). They go to `ProductosImportados` and `DestinosImportados`, so the class tables stay exactly as distributed: the catalog of the API is the class catalog plus these rows, and an imported row with a class identifier replaces that row in the catalog. The depot `D000` is never replaced. `POST /orders/import` (`{scenario: {name, type}, orders, order_lines}`, RF-03) creates a scenario `IMP0001`, `IMP0002`, ... with the file's orders, in file order, and their lines numbered per order. The API checks every row again with the rules of the import screen (RF-04): missing columns, empty fields, invalid numbers, dates and coordinates, non-positive values, duplicates and unknown identifiers (destinations and products of the catalog, orders of the file), plus orders without lines. Each error names the file row (the header is row 1) and the field (`order_lines.<field>` for the lines file), and an import with any error saves nothing. The import screen shows those errors like its own.
 
 **Optimization.** `POST /optimize` (`{scenario_id, fleet_id, algorithm, time_limit_s}`) stores a run in `Ejecuciones` and answers `202` with its `run_id` (`RUN` and four digits) and status `queued`. One worker thread runs them in order: it loads the scenario from SQL Server, marks infeasible orders (ERR-04, ERR-05), builds the Clarke-Wright reference and, for `metaheuristic` and `ortools`, improves it until the time limit; then the independent validator checks it and routes, stops, infeasible orders and indicators are stored (`Rutas`, `Paradas`, `PedidosInviables`). The interface polls `GET /results/{run_id}` for `status` and `progress` (written at most twice a second). `GET /results` lists finished runs, newest first, and `DELETE /results/{run_id}` deletes one with its routes (`409` while it is still running). Runs left unfinished by a restart are marked `failed`. Distances are Haversine × 1.25 until OSRM is integrated (message `approximate_distances`).
 
@@ -91,7 +93,7 @@ The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists ev
 
 ### Not implemented yet
 
-The remaining endpoints of the API contract (the three imports), and the OSRM routing engine.
+The OSRM routing engine: distances are Haversine × 1.25.
 
 ## Repository structure
 
@@ -108,8 +110,9 @@ backend/
   measure_coverage.py    line coverage of the calculation core
   app/
     main.py              FastAPI application: CORS, GET /health and the routers
-    api/catalog.py       GET /products, /destinations
-    api/scenarios.py     GET /scenarios, POST /scenarios/generate, DELETE /scenarios/{id}, GET /orders, /orders/lines
+    api/catalog.py       GET /products, /destinations and their imports
+    api/validation.py    row-by-row checks of imported rows
+    api/scenarios.py     GET /scenarios, POST /scenarios/generate, POST /orders/import, DELETE /scenarios/{id}, GET /orders, /orders/lines
     api/fleet.py         GET /fleet, GET /fleet/current, POST /fleet
     api/optimize.py      POST /optimize, GET /results, GET and DELETE /results/{run_id}
     optim/runs.py        background runs: load the scenario, solve, store the result
@@ -119,7 +122,7 @@ backend/
     db/models.py         SQLAlchemy models of the six class tables and the application tables
     db/scenarios.py      orders of any scenario and the scenario generator
     db/session.py        engine and per-request session
-  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 ConfiguracionesFlota, 0003 the run tables, 0004 the scenarios
+  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 ConfiguracionesFlota, 0003 the run tables, 0004 the scenarios, 0005 the imports
   scripts/
     restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak, stamps the baseline and applies the migrations
     verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump

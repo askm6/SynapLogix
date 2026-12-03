@@ -1,58 +1,129 @@
-"""Catalog reads of the API contract over the class database BDIADelivery: GET /products and /destinations.
-Scenarios and their orders are in app/api/scenarios.py.
+"""The catalog of the API contract: GET /products and /destinations, POST /products/import and
+/destinations/import. Scenarios and their orders are in app/api/scenarios.py.
 
-Mapping of the class tables (docs/data/schema-mapping.md):
-- Identifiers are the class integers as text ("25").
-- Destinations are named "<Direccion>, <Ciudad> (<Provincia>)". The class database has no depot, so the
-  fixed depot of the project, Mataró (D000), is added to /destinations, as the contract requires.
+The catalog is the class catalog of BDIADelivery plus the imported rows (migration 0005):
+- Class identifiers are the class integers as text ("25"); imported rows keep their own ("P001", "D001").
+- An import adds new rows and updates existing ones, by identifier, and never deletes (as the contract asks).
+  An imported row with the identifier of a class row replaces it in the catalog; the class tables
+  Productos and Destinos are never changed.
+- Class destinations are named "<Direccion>, <Ciudad> (<Provincia>)". The class database has no depot, so the
+  fixed depot of the project, Mataró (D000), is added first; it is never replaced by an import.
+- An import with any invalid row imports nothing and returns the errors, with the rows and fields of the file
+  (app/api/validation.py).
 """
 from __future__ import annotations
 
-from typing import Annotated
+import json
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Body, Depends
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.api.schemas import Destination, Product
-from app.db.models import Destino, Producto, Provincia
+from app.api import validation
+from app.api.schemas import Destination, ImportResult, Product
+from app.db.models import Destino, DestinoImportado, Producto, ProductoImportado, Provincia
 from app.db.session import get_session
 
 router = APIRouter(tags=["catalog"])
 SessionDep = Annotated[Session, Depends(get_session)]
+RowsBody = Annotated[list[dict[str, Any]], Body(description="The file's rows, in file order")]
 
 # The depot of IA DELIVERY SL, start and end of every route (not part of the class database).
 DEPOT = Destination(destination_id="D000", name="Mataró (depósito)", latitude=41.5381, longitude=2.4447)
 
 
-@router.get("/products", response_model=list[Product])
-def list_products(session: SessionDep) -> list[Product]:
-    rows = session.execute(select(Producto).order_by(Producto.IdProducto)).scalars()
-    return [
-        Product(
-            product_id=str(p.IdProducto),
-            name=p.Nombre,
-            sale_price=float(p.PrecioVenta),
-            manufacturing_days=p.TiempoFabricacionMedioDias,
-            shelf_life_days=p.CaducidadDias,
-        )
-        for p in rows
-    ]
+def catalog_products(session: Session) -> list[Product]:
+    """Class products (unless an imported row replaces them), then the imported ones."""
+    imported = {
+        p.IdProducto: Product(product_id=p.IdProducto, name=p.Nombre, sale_price=float(p.PrecioVenta),
+                              manufacturing_days=p.TiempoFabricacionMedioDias, shelf_life_days=p.CaducidadDias)
+        for p in session.execute(select(ProductoImportado).order_by(ProductoImportado.IdProducto)).scalars()
+    }
+    result = []
+    for p in session.execute(select(Producto).order_by(Producto.IdProducto)).scalars():
+        id_ = str(p.IdProducto)
+        result.append(imported.pop(id_, None) or Product(
+            product_id=id_, name=p.Nombre, sale_price=float(p.PrecioVenta),
+            manufacturing_days=p.TiempoFabricacionMedioDias, shelf_life_days=p.CaducidadDias,
+        ))
+    return result + list(imported.values())
 
 
-@router.get("/destinations", response_model=list[Destination])
-def list_destinations(session: SessionDep) -> list[Destination]:
+def catalog_destinations(session: Session) -> list[Destination]:
+    """The depot, the class destinations (unless an imported row replaces them), then the imported ones."""
+    imported = {
+        d.IdDestino: Destination(destination_id=d.IdDestino, name=d.Nombre, latitude=float(d.Latitud),
+                                 longitude=float(d.Longitud),
+                                 km_from_mataro=float(d.KmDesdeMataro) if d.KmDesdeMataro is not None else None)
+        for d in session.execute(select(DestinoImportado).order_by(DestinoImportado.IdDestino)).scalars()
+    }
     rows = session.execute(
         select(Destino.IdDestino, Destino.Direccion, Destino.Ciudad, Provincia.Nombre, Destino.Latitud, Destino.Longitud)
         .outerjoin(Provincia, Provincia.IdProvincia == Destino.IdProvincia)
         .order_by(Destino.IdDestino)
     ).all()
-    return [DEPOT] + [
-        Destination(
+    result = [DEPOT]
+    for id_, street, city, province, lat, lon in rows:
+        result.append(imported.pop(str(id_), None) or Destination(
             destination_id=str(id_),
             name=f"{street}, {city} ({province})" if province else f"{street}, {city}",
             latitude=float(lat) if lat is not None else None,
             longitude=float(lon) if lon is not None else None,
-        )
-        for id_, street, city, province, lat, lon in rows
-    ]
+        ))
+    return result + list(imported.values())
+
+
+@router.get("/products", response_model=list[Product])
+def list_products(session: SessionDep) -> list[Product]:
+    return catalog_products(session)
+
+
+@router.get("/destinations", response_model=list[Destination])
+def list_destinations(session: SessionDep) -> list[Destination]:
+    return catalog_destinations(session)
+
+
+def _merge(session: Session, table: str, key: str, columns: list[str], rows: list[list[Any]]) -> None:
+    """Inserts or updates the rows by key in one statement (the rows travel as one JSON document)."""
+    types = {"IdProducto": "varchar(20)", "IdDestino": "varchar(20)", "Nombre": "nvarchar(200)",
+             "PrecioVenta": "decimal(10,2)", "TiempoFabricacionMedioDias": "int", "CaducidadDias": "int",
+             "Latitud": "decimal(10,7)", "Longitud": "decimal(10,7)", "KmDesdeMataro": "decimal(10,1)"}
+    with_clause = ", ".join(f"{c} {types[c]} '$[{i}]'" for i, c in enumerate(columns))
+    updates = ", ".join(f"t.{c} = s.{c}" for c in columns if c != key)
+    session.execute(text(
+        f"MERGE {table} AS t USING (SELECT * FROM OPENJSON(:rows) WITH ({with_clause})) AS s ON t.{key} = s.{key} "
+        f"WHEN MATCHED THEN UPDATE SET {updates}, t.FechaImportacion = SYSDATETIME() "
+        f"WHEN NOT MATCHED THEN INSERT ({', '.join(columns)}) VALUES ({', '.join('s.' + c for c in columns)});"
+    ), {"rows": json.dumps(rows, ensure_ascii=False)})
+
+
+@router.post("/products/import", response_model=ImportResult, response_model_exclude_unset=True)
+def import_products(rows: RowsBody, session: SessionDep) -> ImportResult:
+    """Adds new products and updates existing ones by product_id (RF-01)."""
+    checked = validation.products(rows)
+    if checked.errors:
+        return ImportResult(dataset="products", imported=0, errors=checked.errors)
+    if checked.valid:
+        _merge(session, "ProductosImportados", "IdProducto",
+               ["IdProducto", "Nombre", "PrecioVenta", "TiempoFabricacionMedioDias", "CaducidadDias"],
+               [[p["product_id"], p["name"], p["sale_price"], p["manufacturing_days"], p["shelf_life_days"]]
+                for p in checked.valid])
+        session.commit()
+    return ImportResult(dataset="products", imported=len(checked.valid), errors=[])
+
+
+@router.post("/destinations/import", response_model=ImportResult, response_model_exclude_unset=True)
+def import_destinations(rows: RowsBody, session: SessionDep) -> ImportResult:
+    """Adds new destinations and updates existing ones by destination_id (RF-02). The depot D000 is fixed: a
+    row with its identifier is left out."""
+    checked = validation.destinations(rows)
+    if checked.errors:
+        return ImportResult(dataset="destinations", imported=0, errors=checked.errors)
+    kept = [d for d in checked.valid if d["destination_id"] != DEPOT.destination_id]
+    if kept:
+        _merge(session, "DestinosImportados", "IdDestino",
+               ["IdDestino", "Nombre", "Latitud", "Longitud", "KmDesdeMataro"],
+               [[d["destination_id"], d["name"], d["latitude"], d["longitude"], d["km_from_mataro"]] for d in kept])
+        session.commit()
+    return ImportResult(dataset="destinations", imported=len(kept), errors=[])

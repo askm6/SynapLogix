@@ -2,7 +2,7 @@
 // (fuente Graphviz; PNG con docs/diagrams/render.mjs). Tablas, columnas, tipos y claves tal como existen en la base de datos.
 digraph er {
   graph [fontname="Helvetica", fontsize=16, labelloc=b, rankdir=LR, pad=0.4, nodesep=0.6, ranksep=1.1,
-         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (azul: tablas de clase; azul intenso: tablas de la aplicación, líneas discontinuas: claves ajenas de la aplicación hacia tablas de clase; PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
+         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (azul: tablas de clase; azul intenso: tablas de la aplicación, las tablas importadas amplían el catálogo de clase sin modificarlo; PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
   node  [fontname="Helvetica", fontsize=13, shape=plain];
   edge  [fontname="Helvetica", fontsize=12, color="#555555", penwidth=1.3, arrowhead=crow, arrowtail=tee, dir=both, arrowsize=1.1];
 
@@ -75,6 +75,27 @@ digraph er {
       <TR><TD ALIGN="LEFT">FechaCreacion DATETIME = GETDATE()</TD></TR>
     </TABLE>>];
 
+  ProductosImportados [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>ProductosImportados</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdProducto VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioVenta DECIMAL(10,2) ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">TiempoFabricacionMedioDias INT ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">CaducidadDias INT &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaImportacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  DestinosImportados [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>DestinosImportados</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdDestino VARCHAR(20) (PK) ≠ D000</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(200)</TD></TR>
+      <TR><TD ALIGN="LEFT">Latitud, Longitud DECIMAL(10,7)</TD></TR>
+      <TR><TD ALIGN="LEFT">KmDesdeMataro DECIMAL(10,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaImportacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
   Escenarios [label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Escenarios</B></FONT></TD></TR>
@@ -90,18 +111,18 @@ digraph er {
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PedidosEscenario</B></FONT></TD></TR>
       <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (PK, FK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="id">NumeroPedido INT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdPedido VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Orden INT (UQ)</TD></TR>
       <TR><TD ALIGN="LEFT">FechaPedido DATE</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="cli">IdCliente INT (FK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdCliente, IdDestino VARCHAR(20)</TD></TR>
     </TABLE>>];
 
   LineasPedidoEscenario [label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>LineasPedidoEscenario</B></FONT></TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="ped">IdEscenario, NumeroPedido (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ped">IdEscenario, IdPedido (PK, FK)</TD></TR>
       <TR><TD ALIGN="LEFT">NumeroLinea SMALLINT (PK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="prod">IdProducto INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdProducto VARCHAR(20)</TD></TR>
       <TR><TD ALIGN="LEFT">Cantidad INT &gt; 0</TD></TR>
     </TABLE>>];
 
@@ -135,7 +156,7 @@ digraph er {
       <TR><TD ALIGN="LEFT" PORT="ruta">IdRuta INT (PK, FK)</TD></TR>
       <TR><TD ALIGN="LEFT">Orden SMALLINT (PK)</TD></TR>
       <TR><TD ALIGN="LEFT">IdPedido VARCHAR(20)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdDestino VARCHAR(20)</TD></TR>
       <TR><TD ALIGN="LEFT">LlegadaEstimada DATETIME2(0)</TD></TR>
       <TR><TD ALIGN="LEFT">MargenCaducidadH DECIMAL</TD></TR>
     </TABLE>>];
@@ -158,15 +179,12 @@ digraph er {
   Ejecuciones:id -> Rutas:ej [label="1:N"];
   Rutas:id -> Paradas:ruta [label="1:N"];
   Ejecuciones:id -> PedidosInviables:ej [label="1:N"];
-  Destinos:id -> Paradas:dest [label="1:N", style=dashed];
   Escenarios:id -> Ejecuciones:esc [label="1:N"];
   Escenarios:id -> PedidosEscenario:esc [label="1:N"];
   PedidosEscenario:id -> LineasPedidoEscenario:ped [label="1:N"];
-  Clientes:id -> PedidosEscenario:cli [label="1:N", style=dashed];
-  Destinos:id -> PedidosEscenario:dest [label="1:N", style=dashed];
-  Productos:id -> LineasPedidoEscenario:prod [label="1:N", style=dashed];
 
   { rank=same; Provincias; Clientes; }
   { rank=same; Destinos; Productos; }
+  { rank=same; ProductosImportados; DestinosImportados; }
   { rank=same; LineasPedido; Ejecuciones; }
 }

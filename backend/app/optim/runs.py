@@ -22,18 +22,16 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.api.catalog import DEPOT as DEPOT_DESTINATION
+from app.api.catalog import catalog_destinations, catalog_products
 from app.db import scenarios
 from app.db.models import (
     ConfiguracionFlota,
-    Destino,
     Ejecucion,
     Parada,
     PedidoInviable,
-    Producto,
     Ruta,
 )
 from app.db.session import get_engine
@@ -95,24 +93,20 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) 
         for o in scenarios.orders(session, scenario)
         if lines[o.order_id]
     ]
-    # The catalog is small (10,000 products, 1,500 destinations): read it whole and keep what the orders use,
-    # instead of an IN list that would exceed SQL Server's 2,100 parameters.
+    # The catalog of the API (class plus imported rows), read whole: it is small, and an IN list would
+    # exceed SQL Server's 2,100 parameters.
     product_ids = {line.product for order in orders for line in order.lines}
     products = {
-        str(p.IdProducto): Product(str(p.IdProducto), p.Nombre, float(p.PrecioVenta), p.TiempoFabricacionMedioDias,
-                                   p.CaducidadDias)
-        for p in session.execute(select(Producto)).scalars()
-        if str(p.IdProducto) in product_ids
+        p.product_id: Product(p.product_id, p.name, p.sale_price, p.manufacturing_days, p.shelf_life_days)
+        for p in catalog_products(session)
+        if p.product_id in product_ids
     }
     destination_ids = {o.destination for o in orders}
     destinations = {
-        DEPOT: Destination(DEPOT, DEPOT_DESTINATION.name, DEPOT_DESTINATION.latitude, DEPOT_DESTINATION.longitude)
+        d.destination_id: Destination(d.destination_id, d.name, d.latitude, d.longitude)
+        for d in catalog_destinations(session)
+        if d.destination_id == DEPOT or d.destination_id in destination_ids
     }
-    for id_, ciudad, lat, lon in session.execute(
-        select(Destino.IdDestino, Destino.Ciudad, Destino.Latitud, Destino.Longitud)
-    ):
-        if str(id_) in destination_ids:
-            destinations[str(id_)] = Destination(str(id_), ciudad, float(lat), float(lon))
     return Problem(
         orders,
         products,
@@ -201,7 +195,7 @@ def store(session: Session, run: Ejecucion, solution: Solution) -> None:
         for k, (order, arrival) in enumerate(zip(route, arrivals), 1):
             margin = (inst.deadline[order] - arrival).total_seconds() / 3600
             ruta.paradas.append(Parada(
-                Orden=k, IdPedido=order, IdDestino=int(inst.destination[order]),
+                Orden=k, IdPedido=order, IdDestino=inst.destination[order],
                 LlegadaEstimada=_second(arrival), MargenCaducidadH=Decimal(f"{margin:.1f}"),
             ))
             margin_sum += margin

@@ -151,7 +151,7 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
             stops=[
                 Stop(
                     route_id=runs.route_id(name, r.NumeroCamion), stop_order=p.Orden,
-                    destination_id=str(p.IdDestino), order_id=p.IdPedido,
+                    destination_id=p.IdDestino, order_id=p.IdPedido,
                     estimated_arrival=_iso(p.LlegadaEstimada), expiry_margin_h=float(p.MargenCaducidadH),
                 )
                 for r in rutas

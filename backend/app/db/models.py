@@ -176,27 +176,33 @@ class Escenario(Base):
 
 
 class PedidoEscenario(Base):
-    """An order of a generated scenario (the orders of BDIA stay in Pedidos)."""
+    """An order of a generated or imported scenario (the orders of BDIA stay in Pedidos). Identifiers are text
+    (migration 0005): "ORD0001" for generated orders, the file's own for imported ones; the customer,
+    destination and product identifiers are checked by the API, as they may be class or imported rows."""
 
     __tablename__ = "PedidosEscenario"
-    __table_args__ = (CheckConstraint("NumeroPedido > 0", name="CK_PedidosEscenario_Numero"),)
+    __table_args__ = (
+        UniqueConstraint("IdEscenario", "Orden", name="UQ_PedidosEscenario_Orden"),
+        CheckConstraint("Orden > 0", name="CK_PedidosEscenario_Orden"),
+    )
 
     IdEscenario: Mapped[str] = mapped_column(
         ForeignKey("Escenarios.IdEscenario", name="FK_PedidosEscenario_Escenario", ondelete="CASCADE"), primary_key=True
     )
-    NumeroPedido: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    IdPedido: Mapped[str] = mapped_column(String(20), primary_key=True)
+    Orden: Mapped[int] = mapped_column(Integer)  # position of the order in its scenario
     FechaPedido: Mapped[date] = mapped_column(Date)
-    IdCliente: Mapped[int] = mapped_column(ForeignKey("Clientes.IdCliente", name="FK_PedidosEscenario_Cliente"))
-    IdDestino: Mapped[int] = mapped_column(ForeignKey("Destinos.IdDestino", name="FK_PedidosEscenario_Destino"))
+    IdCliente: Mapped[str] = mapped_column(String(20))
+    IdDestino: Mapped[str] = mapped_column(String(20))
 
 
 class LineaPedidoEscenario(Base):
-    """A line of an order of a generated scenario."""
+    """A line of an order of a generated or imported scenario."""
 
     __tablename__ = "LineasPedidoEscenario"
     __table_args__ = (
         ForeignKeyConstraint(
-            ["IdEscenario", "NumeroPedido"], ["PedidosEscenario.IdEscenario", "PedidosEscenario.NumeroPedido"],
+            ["IdEscenario", "IdPedido"], ["PedidosEscenario.IdEscenario", "PedidosEscenario.IdPedido"],
             name="FK_LineasPedidoEscenario_Pedido", ondelete="CASCADE",
         ),
         CheckConstraint("NumeroLinea > 0", name="CK_LineasPedidoEscenario_Linea"),
@@ -204,10 +210,49 @@ class LineaPedidoEscenario(Base):
     )
 
     IdEscenario: Mapped[str] = mapped_column(String(20), primary_key=True)
-    NumeroPedido: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    IdPedido: Mapped[str] = mapped_column(String(20), primary_key=True)
     NumeroLinea: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
-    IdProducto: Mapped[int] = mapped_column(ForeignKey("Productos.IdProducto", name="FK_LineasPedidoEscenario_Producto"))
+    IdProducto: Mapped[str] = mapped_column(String(20))
     Cantidad: Mapped[int] = mapped_column(Integer)
+
+
+class ProductoImportado(Base):
+    """A product of POST /products/import (migration 0005). With the identifier of a class product it replaces
+    that product in the catalog of the API; the class table Productos is never changed."""
+
+    __tablename__ = "ProductosImportados"
+    __table_args__ = (
+        CheckConstraint("PrecioVenta >= 0", name="CK_ProductosImportados_Precio"),
+        CheckConstraint("TiempoFabricacionMedioDias >= 0", name="CK_ProductosImportados_Fabricacion"),
+        CheckConstraint("CaducidadDias > 0", name="CK_ProductosImportados_Caducidad"),
+    )
+
+    IdProducto: Mapped[str] = mapped_column(String(20), primary_key=True)
+    Nombre: Mapped[str] = mapped_column(Unicode(150))
+    PrecioVenta: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    TiempoFabricacionMedioDias: Mapped[int] = mapped_column(Integer)
+    CaducidadDias: Mapped[int] = mapped_column(Integer)
+    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+
+
+class DestinoImportado(Base):
+    """A destination of POST /destinations/import (migration 0005), with its coordinates. The depot D000 is
+    never imported; with the identifier of a class destination it replaces it in the catalog of the API."""
+
+    __tablename__ = "DestinosImportados"
+    __table_args__ = (
+        CheckConstraint("IdDestino <> 'D000'", name="CK_DestinosImportados_Deposito"),
+        CheckConstraint("Latitud BETWEEN -90 AND 90 AND Longitud BETWEEN -180 AND 180",
+                        name="CK_DestinosImportados_Coordenadas"),
+        CheckConstraint("KmDesdeMataro IS NULL OR KmDesdeMataro >= 0", name="CK_DestinosImportados_Km"),
+    )
+
+    IdDestino: Mapped[str] = mapped_column(String(20), primary_key=True)
+    Nombre: Mapped[str] = mapped_column(Unicode(200))
+    Latitud: Mapped[Decimal] = mapped_column(Numeric(10, 7))
+    Longitud: Mapped[Decimal] = mapped_column(Numeric(10, 7))
+    KmDesdeMataro: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
 
 
 class Ejecucion(Base):
@@ -298,7 +343,7 @@ class Parada(Base):
     )
     Orden: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
     IdPedido: Mapped[str] = mapped_column(String(20))  # order identifier of the API ("25", "ORD0001")
-    IdDestino: Mapped[int] = mapped_column(ForeignKey("Destinos.IdDestino", name="FK_Paradas_Destino"))
+    IdDestino: Mapped[str] = mapped_column(String(20))  # class or imported destination (API identifier)
     LlegadaEstimada: Mapped[datetime] = mapped_column(SECONDS)
     MargenCaducidadH: Mapped[Decimal] = mapped_column(Numeric(10, 1))
 
@@ -321,6 +366,6 @@ class PedidoInviable(Base):
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
 APP_TABLES = [
     model.__tablename__
-    for model in (ConfiguracionFlota, Escenario, PedidoEscenario, LineaPedidoEscenario, Ejecucion, Ruta, Parada,
-                  PedidoInviable)
+    for model in (ProductoImportado, DestinoImportado, ConfiguracionFlota, Escenario, PedidoEscenario,
+                  LineaPedidoEscenario, Ejecucion, Ruta, Parada, PedidoInviable)
 ]

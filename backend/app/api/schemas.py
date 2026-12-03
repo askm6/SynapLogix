@@ -153,3 +153,26 @@ class RunDetail(BaseModel):
     infeasible: list[InfeasibleOrder]
     validation_errors: list[str]
     error: str | None = None
+
+
+# ------------------------------------------------------------------------------------------- imports (RF-01 to 04)
+class RowError(BaseModel):
+    """An invalid value of an imported file: its row (the header is row 1), field and code."""
+
+    row: int
+    field: str
+    code: Literal["missing_column", "empty", "invalid_number", "not_positive", "invalid_date", "duplicate",
+                  "unknown_id"]
+    value: str | None = None
+
+
+class ImportResult(BaseModel):
+    dataset: Literal["products", "destinations", "orders", "order_lines"]
+    imported: int = Field(ge=0)
+    errors: list[RowError]
+
+
+class OrdersImportResult(ImportResult):
+    """POST /orders/import: the new scenario, or null when nothing was imported."""
+
+    scenario: ScenarioSummary | None
