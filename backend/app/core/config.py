@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     db_odbc_driver: str = "ODBC Driver 18 for SQL Server"
     # A complete SQLAlchemy URL overrides the fields above (CI, another server).
     database_url: str | None = Field(default=None, repr=False)
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://localhost:5174"
 
     @property
     def sqlalchemy_url(self) -> str:

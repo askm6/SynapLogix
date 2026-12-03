@@ -38,7 +38,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations |
-| REST API (FastAPI) | Started: connection, models of the class tables and `GET /health`; the endpoints of the contract are next |
+| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database; the Data screen works against it. Imports, generation, fleet, optimization and results are next |
 | OSRM, OR-Tools | Not started |
 
 ### Calculation core
@@ -60,7 +60,19 @@ The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with Op
 
 The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
 
-The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table) and the interactive documentation at `/docs`. Schema changes go through Alembic migrations (`backend/migrations`).
+The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads of the API contract and the interactive documentation at `/docs`. Schema changes go through Alembic migrations (`backend/migrations`).
+
+How the catalog reads map the class tables to the contract:
+
+| Endpoint | From | Mapping |
+|----------|------|---------|
+| `GET /products` | `Productos` | Identifiers as text; price, manufacturing and shelf-life days as stored |
+| `GET /destinations` | `Destinos`, `Provincias` | Name `"<Direccion>, <Ciudad> (<Provincia>)"`, latitude and longitude; the depot Mataró (`D000`), which the class database does not have, is added first |
+| `GET /scenarios` | `Pedidos`, `LineasPedido` | The class orders form one real scenario, `BDIA` ("BDIADelivery"); scenarios created by the application will have their own tables |
+| `GET /orders?scenario_id=BDIA` | `Pedidos` | `order_date` is the date of `FechaPedido` (the time stays in the database while DEC-04 is pending) |
+| `GET /orders/lines?scenario_id=BDIA` | `LineasPedido` | Each line keeps its `line_number`, so a product repeated within an order stays on separate lines |
+
+An unknown scenario answers `404` with `{"detail": {"message": ..., "field": "scenario_id"}}`.
 
 ### Not implemented yet
 
@@ -80,7 +92,9 @@ backend/
   benchmark_results.json results of the latest benchmark run
   measure_coverage.py    line coverage of the calculation core
   app/
-    main.py              FastAPI application: CORS and GET /health
+    main.py              FastAPI application: CORS, GET /health and the routers
+    api/catalog.py       GET /products, /destinations, /scenarios, /orders, /orders/lines
+    api/schemas.py       response models of the API contract
     core/config.py       settings from .env (database connection, CORS)
     db/models.py         SQLAlchemy models of the six class tables
     db/session.py        engine and per-request session

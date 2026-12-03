@@ -147,7 +147,7 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 | `GET /destinations` | — | `Destination[]` (includes the depot, `D000`) |
 | `POST /destinations/import` | `Destination[]` | `ImportResult`. Upsert by `destination_id`; the depot `D000` is never replaced |
 | `GET /orders?scenario_id=` | — | `Order[]` |
-| `GET /orders/lines?scenario_id=` | — | `OrderLine[]` |
+| `GET /orders/lines?scenario_id=` | — | `OrderLine[]`, each with its `line_number` (a product may appear on several lines of an order) |
 | `POST /orders/import` | `{scenario: {name, type}, orders, order_lines}` | `ImportResult & {scenario}` |
 | `GET /scenarios` | — | `ScenarioSummary[]` (scenario plus `n_orders`, `n_lines`, `total_units`) |
 | `POST /scenarios/generate` | `{name, n_orders, mean_lines, max_units, seed}` | `ScenarioSummary` |

@@ -44,6 +44,8 @@ export type Order = z.infer<typeof orderSchema>;
 
 export const orderLineSchema = z.object({
   order_id: z.string().min(1),
+  /** Line within the order (LineasPedido.NumeroLinea): the same product may appear on several lines. */
+  line_number: z.number().int().positive().optional(),
   product_id: z.string().min(1),
   quantity: z.number().int().positive(),
 });

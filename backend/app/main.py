@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.catalog import router as catalog_router
 from app.core.config import get_settings
 from app.db.models import CLASS_TABLES
 from app.db.session import get_session
@@ -29,6 +30,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(catalog_router)
 
 
 @app.get("/health", tags=["system"])
