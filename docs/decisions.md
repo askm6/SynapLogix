@@ -14,7 +14,7 @@ that a requirement has been confirmed.
 |---|---|---|---|
 | DEC-01 | Delivery area | The agreed scope is Spain. The current prototype covers mainland Spain. | Country scope confirmed |
 | DEC-02 | Order availability | Manufacturing starts the day after receipt. The prototype's exact availability calculation requires clarification. | Partially verified |
-| DEC-03 | Order expiry | The assignment defines line expiry as order date + manufacturing time + shelf-life days; order expiry is the earliest line expiry. | Formula verified; time boundary pending |
+| DEC-03 | Order expiry | The assignment defines line expiry as order date + manufacturing time + shelf-life days; order expiry is the earliest line expiry. Applied to the class database, every order expires before it is ready. | Formula verified; time boundary pending; interpretation for the class data required |
 | DEC-04 | Time boundaries | Departure at 08:00 and expiry at 23:59 are prototype assumptions. | Clarification required |
 | DEC-05 | Vehicle reuse | The prototype counts routes as trucks. Whether a truck may perform multiple trips remains unresolved. | Clarification required |
 | DEC-06 | Optimization objective | Fleet minimization is stated in the assignment; the full ordering of objectives is not explicit. | Partially verified |
@@ -67,6 +67,14 @@ The order expiry is the earliest expiry date among its product lines.
 
 Status: formula verified in the written assignment.
 Exact time-of-day boundaries remain unresolved.
+
+**Finding on the class database (2026-12-03).** Applied literally, the formula makes all 133 class orders
+infeasible (`would_expire`). Each order has 133 lines of random products, so it always contains a product
+with 15 manufacturing days (ready on day 1 + 15 = 16) and a product whose manufacturing plus shelf-life days
+is 8 to 12: the order expires on day 8 to 12, before it is ready. The optimizer reports this correctly
+(0 trucks, 133 infeasible orders). With 30 more shelf-life days per product every order can be served
+(14 trucks, the lower bound, with OR-Tools). Whether the shelf life should count from the day the whole order
+is ready, or the class data is meant to be infeasible, needs the team's decision.
 
 ### DEC-04 — Time boundaries
 

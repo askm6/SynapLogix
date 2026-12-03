@@ -5,6 +5,8 @@ The endpoints of the API contract (frontend/README.md) are added here one by one
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
@@ -17,11 +19,26 @@ from sqlalchemy.orm import Session
 
 from app.api.catalog import router as catalog_router
 from app.api.fleet import router as fleet_router
+from app.api.optimize import router as optimize_router
 from app.core.config import get_settings
 from app.db.models import APP_TABLES, CLASS_TABLES
 from app.db.session import get_session
+from app.optim.runs import fail_interrupted_runs
+
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Runs left queued or running by a previous process never finish: mark them as failed."""
+    try:
+        fail_interrupted_runs()
+    except SQLAlchemyError:
+        pass  # without a database the API still starts; /health reports it
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="SynapLogix API",
     version="0.1.0",
     description="Delivery planning for perishable goods from Mataró to all of mainland Spain.",
@@ -35,6 +52,7 @@ app.add_middleware(
 )
 app.include_router(catalog_router)
 app.include_router(fleet_router)
+app.include_router(optimize_router)
 
 
 @app.exception_handler(RequestValidationError)

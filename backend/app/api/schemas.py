@@ -56,3 +56,100 @@ class OrderLine(BaseModel):
 class ErrorDetail(BaseModel):
     message: str
     field: str | None = None
+
+
+# --------------------------------------------------------------------------------- optimization (CU-05)
+Algorithm = Literal["clarke_wright", "ortools", "metaheuristic"]
+RunStatus = Literal["queued", "running", "done", "failed"]
+
+
+class OptimizeRequest(BaseModel):
+    """Body of POST /optimize. The time limit applies to the metaheuristic and OR-Tools (5 to 300 s on screen)."""
+
+    model_config = {"extra": "forbid"}
+
+    scenario_id: str = Field(min_length=1)
+    fleet_id: str = Field(min_length=1)
+    algorithm: Algorithm
+    time_limit_s: int = Field(ge=1, le=600)
+
+
+class OptimizeResponse(BaseModel):
+    run_id: str
+    status: RunStatus
+
+
+class Run(BaseModel):
+    run_id: str
+    scenario_id: str
+    fleet_id: str
+    algorithm: Algorithm
+    n_trucks: int = Field(ge=0)
+    total_km: float = Field(ge=0)
+    total_cost: float = Field(ge=0)
+    computation_time_s: float = Field(ge=0)
+    created_at: str
+
+
+class RouteDetail(BaseModel):
+    """A truck's route; no `geometry` until OSRM is integrated (the map asks the public OSRM servers)."""
+
+    route_id: str
+    run_id: str
+    truck_number: int = Field(gt=0)
+    km: float = Field(ge=0)
+    duration_h: float = Field(ge=0)
+    units: int = Field(ge=0)
+    load_factor: float = Field(ge=0, le=1)
+    departure_at: str
+    return_at: str
+
+
+class Stop(BaseModel):
+    route_id: str
+    stop_order: int = Field(gt=0)
+    destination_id: str
+    order_id: str
+    estimated_arrival: str
+    expiry_margin_h: float
+
+
+class InfeasibleOrder(BaseModel):
+    order_id: str
+    destination_id: str
+    units: int
+    reason: Literal["does_not_fit", "would_expire"]
+
+
+class RunKpis(BaseModel):
+    total_hours: float
+    avg_load_factor: float
+    avg_expiry_margin_h: float
+    orders_served: int
+    orders_infeasible: int
+    lower_bound: int
+
+
+class FleetSnapshot(BaseModel):
+    fleet_id: str
+    capacity_units: int
+    speed_kmh: float
+    cost_per_km: float
+    max_driving_hours: float | None
+
+
+class RunDetail(BaseModel):
+    """GET /results/{run_id}. `message` is left out when there is none (the contract makes it optional)."""
+
+    run: Run
+    status: RunStatus
+    progress: float = Field(ge=0, le=1)
+    message: Literal["fallback_reference", "approximate_distances"] | None = None
+    scenario_name: str
+    fleet: FleetSnapshot
+    kpis: RunKpis | None
+    routes: list[RouteDetail]
+    stops: list[Stop]
+    infeasible: list[InfeasibleOrder]
+    validation_errors: list[str]
+    error: str | None = None

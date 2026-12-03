@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 import time as _time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -163,16 +164,22 @@ def cost(inst: Instance, routes: list[list[str]]) -> float:
 
 
 def simulated_annealing(inst: Instance, initial: list[list[str]], seconds: float = 30.0,
-                        seed: int = 1, t0: float = 2000.0, cooling: float = 0.9995) -> list[list[str]]:
+                        seed: int = 1, t0: float = 2000.0, cooling: float = 0.9995,
+                        on_progress: Callable[[float], None] | None = None) -> list[list[str]]:
     """In-house metaheuristic: improves the initial solution with relocate, inter-route swap and
-    intra-route 2-opt moves, accepting worse solutions with probability exp(-delta / T)."""
+    intra-route 2-opt moves, accepting worse solutions with probability exp(-delta / T).
+    `on_progress`, if given, receives the elapsed fraction of the time budget (0 to 1) every 1,000 iterations."""
     rnd = random.Random(seed)
     routes = [list(r) for r in initial if r]
     km = [inst.evaluate(r)[1] for r in routes]
     current = TRUCK_WEIGHT * len(routes) + sum(km)
     best, best_routes = current, [list(r) for r in routes]
-    t, end = t0, _time.perf_counter() + seconds
+    start = _time.perf_counter()
+    t, end, iteration = t0, start + seconds, 0
     while _time.perf_counter() < end and len(routes) > 1:
+        iteration += 1
+        if on_progress and iteration % 1000 == 0:
+            on_progress(min(1.0, (_time.perf_counter() - start) / seconds))
         move = rnd.random()
         a = rnd.randrange(len(routes))
         if move < 0.5:  # relocate one order from route a to route b (route a is removed if it empties)

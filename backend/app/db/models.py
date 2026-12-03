@@ -21,8 +21,12 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    UniqueConstraint,
+    Unicode,
+    UnicodeText,
     func,
 )
+from sqlalchemy.dialects.mssql import DATETIME2
 from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 from sqlalchemy.types import UserDefinedType
 
@@ -140,5 +144,117 @@ class ConfiguracionFlota(Base):
     FechaCreacion: Mapped[datetime] = mapped_column(DateTime, server_default=func.getdate())
 
 
+# Date-times of runs, routes and stops, to the second (naive ISO in the API).
+SECONDS = DATETIME2(precision=0)
+
+
+class Ejecucion(Base):
+    """One optimization run (POST /optimize, migration 0003): status and progress while it runs, then the
+    indicators of section 7.1. Deleting it deletes its routes, stops and infeasible orders."""
+
+    __tablename__ = "Ejecuciones"
+    __table_args__ = (
+        CheckConstraint("Algoritmo IN ('clarke_wright', 'ortools', 'metaheuristic')", name="CK_Ejecuciones_Algoritmo"),
+        CheckConstraint("LimiteTiempoS > 0", name="CK_Ejecuciones_Limite"),
+        CheckConstraint("Estado IN ('queued', 'running', 'done', 'failed')", name="CK_Ejecuciones_Estado"),
+        CheckConstraint("Progreso BETWEEN 0 AND 1", name="CK_Ejecuciones_Progreso"),
+        CheckConstraint(
+            "Mensaje IS NULL OR Mensaje IN ('fallback_reference', 'approximate_distances')", name="CK_Ejecuciones_Mensaje"
+        ),
+    )
+
+    IdEjecucion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    IdEscenario: Mapped[str] = mapped_column(String(20))
+    IdFlota: Mapped[int] = mapped_column(ForeignKey("ConfiguracionesFlota.IdFlota", name="FK_Ejecuciones_Flota"))
+    Algoritmo: Mapped[str] = mapped_column(String(20))
+    LimiteTiempoS: Mapped[int] = mapped_column(Integer)
+    Estado: Mapped[str] = mapped_column(String(10), server_default="queued")
+    Progreso: Mapped[Decimal] = mapped_column(Numeric(4, 3), server_default="0")
+    Mensaje: Mapped[str | None] = mapped_column(String(30))
+    NumCamiones: Mapped[int | None] = mapped_column(Integer)
+    KmTotales: Mapped[Decimal | None] = mapped_column(Numeric(12, 1))
+    CosteTotal: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    HorasTotales: Mapped[Decimal | None] = mapped_column(Numeric(12, 1))
+    FactorCargaMedio: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    MargenCaducidadMedioH: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    PedidosServidos: Mapped[int | None] = mapped_column(Integer)
+    NumPedidosInviables: Mapped[int | None] = mapped_column(Integer)
+    CotaInferiorCamiones: Mapped[int | None] = mapped_column(Integer)
+    TiempoCalculoS: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    ErroresValidacion: Mapped[str | None] = mapped_column(UnicodeText)  # JSON list of the validator's messages
+    Error: Mapped[str | None] = mapped_column(Unicode(400))
+    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+
+    flota: Mapped[ConfiguracionFlota] = relationship()
+    rutas: Mapped[list[Ruta]] = relationship(
+        back_populates="ejecucion", order_by="Ruta.NumeroCamion", cascade="all, delete-orphan", passive_deletes=True
+    )
+    inviables: Mapped[list[PedidoInviable]] = relationship(
+        order_by="PedidoInviable.IdPedido", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Ruta(Base):
+    """The route of one truck in a run."""
+
+    __tablename__ = "Rutas"
+    __table_args__ = (
+        UniqueConstraint("IdEjecucion", "NumeroCamion", name="UQ_Rutas_Camion"),
+        CheckConstraint("NumeroCamion > 0", name="CK_Rutas_Camion"),
+        CheckConstraint("FactorCarga BETWEEN 0 AND 1", name="CK_Rutas_FactorCarga"),
+        CheckConstraint("Regreso >= Salida", name="CK_Rutas_Regreso"),
+    )
+
+    IdRuta: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    IdEjecucion: Mapped[int] = mapped_column(
+        ForeignKey("Ejecuciones.IdEjecucion", name="FK_Rutas_Ejecucion", ondelete="CASCADE")
+    )
+    NumeroCamion: Mapped[int] = mapped_column(SmallInteger)
+    Km: Mapped[Decimal] = mapped_column(Numeric(10, 1))
+    DuracionH: Mapped[Decimal] = mapped_column(Numeric(10, 1))
+    Unidades: Mapped[int] = mapped_column(Integer)
+    FactorCarga: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    Salida: Mapped[datetime] = mapped_column(SECONDS)
+    Regreso: Mapped[datetime] = mapped_column(SECONDS)
+
+    ejecucion: Mapped[Ejecucion] = relationship(back_populates="rutas")
+    paradas: Mapped[list[Parada]] = relationship(
+        order_by="Parada.Orden", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Parada(Base):
+    """One stop of a route: the order delivered, in visiting order, with its arrival and expiry margin."""
+
+    __tablename__ = "Paradas"
+    __table_args__ = (CheckConstraint("Orden > 0", name="CK_Paradas_Orden"),)
+
+    IdRuta: Mapped[int] = mapped_column(
+        ForeignKey("Rutas.IdRuta", name="FK_Paradas_Ruta", ondelete="CASCADE"), primary_key=True
+    )
+    Orden: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    IdPedido: Mapped[int] = mapped_column(ForeignKey("Pedidos.IdPedido", name="FK_Paradas_Pedido"))
+    IdDestino: Mapped[int] = mapped_column(ForeignKey("Destinos.IdDestino", name="FK_Paradas_Destino"))
+    LlegadaEstimada: Mapped[datetime] = mapped_column(SECONDS)
+    MargenCaducidadH: Mapped[Decimal] = mapped_column(Numeric(10, 1))
+
+
+class PedidoInviable(Base):
+    """An order of the run's scenario that no truck can serve: it does not fit (ERR-04) or would expire (ERR-05)."""
+
+    __tablename__ = "PedidosInviables"
+    __table_args__ = (CheckConstraint("Motivo IN ('does_not_fit', 'would_expire')", name="CK_PedidosInviables_Motivo"),)
+
+    IdEjecucion: Mapped[int] = mapped_column(
+        ForeignKey("Ejecuciones.IdEjecucion", name="FK_PedidosInviables_Ejecucion", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    IdPedido: Mapped[int] = mapped_column(
+        ForeignKey("Pedidos.IdPedido", name="FK_PedidosInviables_Pedido"), primary_key=True
+    )
+    Motivo: Mapped[str] = mapped_column(String(20))
+    Unidades: Mapped[int] = mapped_column(Integer)
+
+
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
-APP_TABLES = [ConfiguracionFlota.__tablename__]
+APP_TABLES = [model.__tablename__ for model in (ConfiguracionFlota, Ejecucion, Ruta, Parada, PedidoInviable)]

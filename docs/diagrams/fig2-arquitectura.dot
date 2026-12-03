@@ -27,7 +27,8 @@ digraph arquitectura {
 
   subgraph cluster_datos {
     label="Capa de datos y servicios"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
-    sqlserver [shape=cylinder, label="SQL Server 2022 en Docker · BDIADelivery\nClientes · Provincias · Destinos · Productos · Pedidos · LineasPedido", margin="0.25,0.12"];
+    sqlserver [shape=cylinder, label="SQL Server 2022 en Docker · BDIADelivery\nClientes · Provincias · Destinos · Productos · Pedidos · LineasPedido
+ConfiguracionesFlota · Ejecuciones · Rutas · Paradas · PedidosInviables", margin="0.25,0.12"];
     osrm [label="OSRM · rutas por carretera\nmapa OSM de España peninsular", style="rounded,filled", fillcolor="#F2F2F2"];
   }
 

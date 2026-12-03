@@ -37,9 +37,10 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 |------|--------|
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
-| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; first application table: `ConfiguracionesFlota` |
-| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database and the fleet configurations (`GET /fleet`, `GET /fleet/current`, `POST /fleet`); the Data and Fleet screens work against it. Imports, generation, optimization and results are next |
-| OSRM, OR-Tools | Not started |
+| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for fleets and optimization runs |
+| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database the fleet configurations (`/fleet`) and optimization with its results (`POST /optimize`, `/results`); the Data, Fleet, Optimization, Results and Map screens work against it. Imports and scenario generation are next |
+| OR-Tools | Integrated in the API (`algorithm: ortools`) |
+| OSRM | Not started: distances are Haversine × 1.25 |
 
 ### Calculation core
 
@@ -60,7 +61,7 @@ The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with Op
 
 The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
 
-The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads and the fleet configurations of the API contract, and the interactive documentation at `/docs`. Invalid input is answered with `422` and `{"detail": {"message", "field"}}`, the error format of the contract. Schema changes go through Alembic migrations (`backend/migrations`); the application's own tables are added there without changing the class tables, starting with `ConfiguracionesFlota` (migration `0002`).
+The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads, the fleet configurations and the optimization runs of the API contract, and the interactive documentation at `/docs`. Invalid input is answered with `422` and `{"detail": {"message", "field"}}`, the error format of the contract. Schema changes go through Alembic migrations (`backend/migrations`); the application's own tables are added there without changing the class tables, `ConfiguracionesFlota` (migration `0002`) and the optimization runs (`0003`).
 
 How the catalog reads map the class tables to the contract:
 
@@ -76,9 +77,19 @@ An unknown scenario answers `404` with `{"detail": {"message": ..., "field": "sc
 
 The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists every configuration, newest first; `GET /fleet/current` returns the most recent one; `POST /fleet` saves a new one, which becomes current, and answers `201` with its `fleet_id` (`F` and three digits). They apply the same rules as the Fleet screen: capacity a positive whole number, speed and cost per km above 0, driving-hours limit above 0 or `null`, and no other fields.
 
+**Optimization.** `POST /optimize` (`{scenario_id, fleet_id, algorithm, time_limit_s}`) stores a run in `Ejecuciones` and answers `202` with its `run_id` (`RUN` and four digits) and status `queued`. One worker thread runs them in order: it loads the scenario from SQL Server, marks infeasible orders (ERR-04, ERR-05), builds the Clarke-Wright reference and, for `metaheuristic` and `ortools`, improves it until the time limit; then the independent validator checks it and routes, stops, infeasible orders and indicators are stored (`Rutas`, `Paradas`, `PedidosInviables`). The interface polls `GET /results/{run_id}` for `status` and `progress` (written at most twice a second). `GET /results` lists finished runs, newest first, and `DELETE /results/{run_id}` deletes one with its routes (`409` while it is still running). Runs left unfinished by a restart are marked `failed`. Distances are Haversine × 1.25 until OSRM is integrated (message `approximate_distances`).
+
+| Algorithm | Implementation |
+|-----------|----------------|
+| `clarke_wright` | The core's savings algorithm (reproduces S1: 24 trucks, 35,994.2 km) |
+| `metaheuristic` | The core's simulated annealing from Clarke-Wright |
+| `ortools` | OR-Tools routing (`backend/app/optim/ortools_vrp.py`): capacity, deadlines and the departure of each truck at the latest ready time of its orders, a fixed cost per truck so fewer trucks come first, guided local search from Clarke-Wright. It never returns a worse plan than Clarke-Wright. With a daily driving limit its time model is a relaxation (rest breaks are not linear), so routes are re-checked with the core and split if late; in that case the annealing usually finds fewer trucks. With no solution in time it keeps the reference (`fallback_reference`, ERR-07) |
+
+**The class orders cannot be delivered in time.** Applying the expiry rule of the assignment (DEC-03), every one of the 133 class orders expires before it is ready, so a run on `BDIA` gives 0 trucks and 133 infeasible orders (`would_expire`). See DEC-03 in [docs/decisions.md](docs/decisions.md).
+
 ### Not implemented yet
 
-The remaining endpoints of the API contract (imports, generation, optimization and results), the OSRM routing engine and the OR-Tools solver.
+The remaining endpoints of the API contract (imports and scenario generation), and the OSRM routing engine.
 
 ## Repository structure
 
@@ -97,11 +108,14 @@ backend/
     main.py              FastAPI application: CORS, GET /health and the routers
     api/catalog.py       GET /products, /destinations, /scenarios, /orders, /orders/lines
     api/fleet.py         GET /fleet, GET /fleet/current, POST /fleet
+    api/optimize.py      POST /optimize, GET /results, GET and DELETE /results/{run_id}
+    optim/runs.py        background runs: load the scenario, solve, store the result
+    optim/ortools_vrp.py OR-Tools routing model
     api/schemas.py       response models of the API contract
     core/config.py       settings from .env (database connection, CORS)
     db/models.py         SQLAlchemy models of the six class tables and the application tables
     db/session.py        engine and per-request session
-  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 adds ConfiguracionesFlota
+  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 ConfiguracionesFlota, 0003 the run tables
   scripts/
     restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak, stamps the baseline and applies the migrations
     verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump
