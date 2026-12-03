@@ -84,6 +84,52 @@ verified against a running database.
 The import layer must check these rules even when data is read from
 files rather than directly from a database.
 
+## Customer Mapping
+
+The following application field names are proposed and must be
+aligned with the shared contracts before implementation.
+
+| Source field | Proposed application field | Mapping rule |
+|---|---|---|
+| Clientes.IdCliente | customer_id | Preserve the source identifier. |
+| Clientes.Nombre | name | Preserve the customer name. Report missing or blank names. |
+| Clientes.CIF | tax_id | Preserve as text when supplied. |
+| Clientes.Telefono | phone | Preserve as text, including prefixes and leading zeros. |
+| Clientes.Email | email | Preserve when supplied. |
+
+Tax ID, phone and email are nullable in the inspected source schema.
+Missing optional values must not cause an otherwise valid customer
+to be rejected.
+
+Contact details are not routing inputs. Include them in application
+outputs only where a defined feature requires them.
+
+### Customer References
+
+Each order references a customer through `Pedidos.IdCliente`.
+
+Import validation must report:
+
+- Missing customer identifiers.
+- Duplicate customer identifiers.
+- Orders referencing customers absent from the imported customer dataset.
+
+Do not generate replacement customers or silently discard orders
+with unresolved references.
+
+### Validation Examples
+
+| Case | Expected outcome |
+|---|---|
+| Customer 10 exists and an order references customer 10 | Accept the customer reference. |
+| An order references customer 99, absent from the customer dataset | Report the unresolved reference. |
+| Two customer records share identifier 10 | Report a duplicate identifier. Do not silently overwrite either record. |
+| A customer has no phone or email | Accept if the required fields are valid. |
+| A phone number starts with a plus sign or zero | Preserve its text representation. |
+
+These examples define expected behaviour. They are not evidence
+that an importer has been implemented or tested.
+
 ## Product Mapping
 
 | Source field | Proposed application field | Mapping rule |
