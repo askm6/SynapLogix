@@ -85,7 +85,7 @@ The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists ev
 | `metaheuristic` | The core's simulated annealing from Clarke-Wright |
 | `ortools` | OR-Tools routing (`backend/app/optim/ortools_vrp.py`): capacity, deadlines and the departure of each truck at the latest ready time of its orders, a fixed cost per truck so fewer trucks come first, guided local search from Clarke-Wright. It never returns a worse plan than Clarke-Wright. With a daily driving limit its time model is a relaxation (rest breaks are not linear), so routes are re-checked with the core and split if late; in that case the annealing usually finds fewer trucks. With no solution in time it keeps the reference (`fallback_reference`, ERR-07) |
 
-**The class orders cannot be delivered in time.** Applying the expiry rule of the assignment (DEC-03), every one of the 133 class orders expires before it is ready, so a run on `BDIA` gives 0 trucks and 133 infeasible orders (`would_expire`). See DEC-03 in [docs/decisions.md](docs/decisions.md).
+**The class orders cannot be delivered in time.** The expiry rule of the assignment is applied literally (DEC-03, confirmed): every one of the 133 class orders expires before it is ready, so a run on `BDIA` gives 0 trucks and 133 infeasible orders (`would_expire`), the expected result. See DEC-03 in [docs/decisions.md](docs/decisions.md).
 
 ### Not implemented yet
 
