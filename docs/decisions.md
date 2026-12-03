@@ -54,7 +54,7 @@ Review date: 2026-12-02.
 The agreed project scope is Spain. This replaces the geographic scope
 defined in the original assignment.
 
-The current prototype supports deliveries within mainland Spain.s
+The current prototype supports deliveries within mainland Spain.
 
 ### DEC-03 — Order expiry
 
