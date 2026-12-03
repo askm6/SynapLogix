@@ -1,6 +1,7 @@
 """Read-only quality checks for source datasets."""
 
 import csv
+import math
 from collections import Counter
 
 
@@ -170,5 +171,43 @@ def inspect_references(lines_source, orders_source, products_source):
                     "value": value,
                     "reason": reason,
                 })
+
+    return findings
+
+
+def inspect_coordinates(destinations):
+    """Report invalid coordinates without modifying destination records."""
+    findings = []
+
+    for record_number, row in enumerate(destinations, start=1):
+        for field, minimum, maximum in (
+            ("latitude", -90, 90),
+            ("longitude", -180, 180),
+        ):
+            raw_value = row.get(field)
+            value = (raw_value or "").strip()
+
+            if not value:
+                reason = "missing_coordinate"
+            else:
+                try:
+                    coordinate = float(value)
+                except ValueError:
+                    reason = "non_numeric_coordinate"
+                else:
+                    if not math.isfinite(coordinate):
+                        reason = "non_finite_coordinate"
+                    elif not minimum <= coordinate <= maximum:
+                        reason = "coordinate_out_of_range"
+                    else:
+                        continue
+
+            findings.append({
+                "record_number": record_number,
+                "destination_id": row.get("destination_id"),
+                "field": field,
+                "value": raw_value,
+                "reason": reason,
+            })
 
     return findings

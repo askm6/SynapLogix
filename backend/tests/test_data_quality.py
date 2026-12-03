@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from synaplogix.data_quality import (
+    inspect_coordinates,
     inspect_identifiers,
     inspect_quantities,
     inspect_references,
@@ -144,3 +145,81 @@ def test_missing_columns_are_reported(inspect, expected_message):
         inspect(source)
 
     assert str(error.value) == expected_message
+
+
+@pytest.mark.parametrize(
+    "field, value, expected_reason",
+    [
+        ("latitude", "", "missing_coordinate"),
+        ("longitude", "   ", "missing_coordinate"),
+        ("latitude", None, "missing_coordinate"),
+        ("longitude", "abc", "non_numeric_coordinate"),
+        ("latitude", "nan", "non_finite_coordinate"),
+        ("longitude", "inf", "non_finite_coordinate"),
+        ("latitude", "-inf", "non_finite_coordinate"),
+        ("latitude", "90.1", "coordinate_out_of_range"),
+        ("latitude", "-90.1", "coordinate_out_of_range"),
+        ("longitude", "180.1", "coordinate_out_of_range"),
+        ("longitude", "-180.1", "coordinate_out_of_range"),
+    ],
+)
+def test_invalid_coordinates_are_reported(field, value, expected_reason):
+    destination = {
+        "destination_id": "D001",
+        "latitude": "41.5381",
+        "longitude": "2.4447",
+    }
+    destination[field] = value
+    original = destination.copy()
+
+    findings = inspect_coordinates([destination])
+
+    assert findings == [{
+        "record_number": 1,
+        "destination_id": "D001",
+        "field": field,
+        "value": value,
+        "reason": expected_reason,
+    }]
+    assert destination == original
+
+
+@pytest.mark.parametrize(
+    "latitude, longitude",
+    [
+        ("41.5381", "2.4447"),
+        ("90", "180"),
+        ("-90", "-180"),
+        ("0", "0"),
+    ],
+)
+def test_coordinates_within_global_bounds_are_accepted(
+    latitude,
+    longitude,
+):
+    destination = {
+        "destination_id": "D001",
+        "latitude": latitude,
+        "longitude": longitude,
+    }
+
+    assert inspect_coordinates([destination]) == []
+
+
+def test_both_coordinate_errors_are_reported():
+    destination = {
+        "destination_id": "D001",
+        "latitude": "",
+        "longitude": "abc",
+    }
+
+    findings = inspect_coordinates([destination])
+
+    assert [
+        (finding["field"], finding["reason"])
+        for finding in findings
+    ] == [
+        ("latitude", "missing_coordinate"),
+        ("longitude", "non_numeric_coordinate"),
+    ]
+    assert {finding["record_number"] for finding in findings} == {1}
