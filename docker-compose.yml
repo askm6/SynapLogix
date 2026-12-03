@@ -1,0 +1,34 @@
+# SynapLogix local development services.
+#
+#   docker compose up -d db                      start SQL Server 2022 (class database BDIADelivery)
+#   python backend/scripts/restore_class_db.py   restore database/backups/BDIADelivery_SQLServer.bak
+#
+# Settings come from the .env file next to this one (copy .env.example). Data lives in the
+# "mssql-data" volume, so it survives restarts; `docker compose down -v` deletes it.
+name: synaplogix
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: synaplogix-db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (copy .env.example)}
+    ports:
+      - "${MSSQL_PORT:-1433}:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+      # Class backups (.bak) to restore; read-only and never committed (see .gitignore).
+      - ./database/backups:/var/opt/mssql/backup:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -b -Q "SELECT 1" -o /dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  mssql-data:

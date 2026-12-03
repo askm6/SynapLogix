@@ -37,7 +37,9 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 |------|--------|
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
-| REST API (FastAPI), database, OSRM, OR-Tools, Docker Compose | Not started |
+| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations |
+| REST API (FastAPI) | Started: connection, models of the class tables and `GET /health`; the endpoints of the contract are next |
+| OSRM, OR-Tools | Not started |
 
 ### Calculation core
 
@@ -54,9 +56,15 @@ The calculation core lives in `backend/synaplogix`:
 
 The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with OpenStreetMap tiles). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. Until the API exists it runs on its own: a mock service layer with the same entities and endpoints as the planned API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend has to implement.
 
+### Backend and database
+
+The backend uses the class database **`BDIADelivery` on SQL Server 2022**, run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
+
+The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table) and the interactive documentation at `/docs`. Schema changes go through Alembic migrations (`backend/migrations`).
+
 ### Not implemented yet
 
-The REST API (FastAPI), the database, the OSRM routing engine, the OR-Tools solver and the Docker Compose setup. The project report plans PostgreSQL with the data model of its section 4.4; the class database (`BDIADelivery`, SQL Server) uses a different model in Spanish, so the backend will have to choose one and adapt the other.
+The endpoints of the API contract, the OSRM routing engine and the OR-Tools solver.
 
 ## Repository structure
 
@@ -71,7 +79,17 @@ backend/
   benchmark.py           scenarios S1-S3 and scalability test (writes benchmark_results.json)
   benchmark_results.json results of the latest benchmark run
   measure_coverage.py    line coverage of the calculation core
-  app/                   REST API (planned): api, core, optim and db packages
+  app/
+    main.py              FastAPI application: CORS and GET /health
+    core/config.py       settings from .env (database connection, CORS)
+    db/models.py         SQLAlchemy models of the six class tables
+    db/session.py        engine and per-request session
+  migrations/            Alembic: 0001_class_baseline is the schema of the class script
+  scripts/
+    restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak and stamps the baseline
+database/
+  README.md              tables of BDIADelivery, backups and schema changes
+  backups/               class backup (.bak), never committed
 data/
   destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047): all of mainland Spain
 docs/                    project documentation (planned)
@@ -98,6 +116,21 @@ python -m pytest -q                  # unit tests
 python measure_coverage.py           # line coverage of the calculation core
 python benchmark.py                  # scenarios S1-S3 and scalability (about 4 minutes)
 ```
+
+### Database and API
+
+You need Docker Desktop and the **ODBC Driver 18 (or 17) for SQL Server**, and the class backup `BDIADelivery_SQLServer.bak`.
+
+```bash
+cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong password
+cp <path>/BDIADelivery_SQLServer.bak database/backups/
+docker compose up -d db              # SQL Server 2022 on port 1433
+python backend/scripts/restore_class_db.py   # restores BDIADelivery and stamps the Alembic baseline
+cd backend
+uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
+```
+
+If port 8000 is taken on your machine, start the API with `--port 8001` and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Tests marked as database tests are skipped when SQL Server is not running.
 
 ### Web interface
 

@@ -1,0 +1,97 @@
+"""API and database setup.
+
+Tests marked `db` need the SQL Server container with BDIADelivery restored (database/README.md); they are
+skipped, not failed, when it is not running, so the core tests still run anywhere.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from urllib.parse import unquote_plus
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.db.models import CLASS_TABLES, Destino, LineaPedido, Pedido, Producto
+from app.db.session import get_engine, get_session
+from app.main import app
+
+
+def database_available() -> bool:
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True
+    except SQLAlchemyError:
+        return False
+
+
+db = pytest.mark.skipif(not database_available(), reason="SQL Server with BDIADelivery is not running")
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def test_connection_url_uses_odbc_and_keeps_the_password_out_of_repr():
+    settings = Settings(_env_file=None, mssql_sa_password="S3cret!pw", db_name="BDIADelivery", mssql_port=1433)
+    prefix = "mssql+pyodbc:///?odbc_connect="
+    assert settings.sqlalchemy_url.startswith(prefix)
+    url = unquote_plus(settings.sqlalchemy_url.removeprefix(prefix))
+    assert "SERVER=localhost,1433;DATABASE=BDIADelivery;UID=sa;PWD=S3cret!pw" in url
+    assert "TrustServerCertificate=yes" in url
+    assert "S3cret" not in repr(settings)
+
+
+def test_cors_allows_the_frontend(client: TestClient):
+    response = client.options(
+        "/health", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"}
+    )
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_health_reports_an_unreachable_database(client: TestClient):
+    class Broken:
+        def execute(self, *args: object, **kwargs: object) -> None:
+            raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    app.dependency_overrides[get_session] = lambda: Broken()
+    body = client.get("/health").json()
+    assert body["status"] == "degraded"
+    assert body["database"]["status"] == "unreachable"
+
+
+@db
+def test_health_with_the_class_database(client: TestClient):
+    body = client.get("/health").json()
+    assert body["status"] == "ok"
+    assert body["database"]["name"] == "BDIADelivery"
+    tables = body["database"]["tables"]
+    assert set(tables) == set(CLASS_TABLES)
+    assert all(count and count > 0 for count in tables.values())
+
+
+@db
+def test_models_match_the_restored_schema():
+    """Every mapped table and column exists in the database, and the class data keeps its rules."""
+    with Session(get_engine()) as session:
+        assert session.scalar(select(func.count()).select_from(Producto)) > 0
+        assert session.scalar(select(func.count()).where(~LineaPedido.Cantidad.between(1, 500))) == 0
+        pedido = session.scalars(select(Pedido).order_by(Pedido.IdPedido).limit(1)).one()
+        assert pedido.lineas, "an order has its lines"
+        assert all(linea.producto is not None for linea in pedido.lineas)
+        destino = session.get(Destino, pedido.IdDestino)
+        assert destino is not None and destino.Pais
+        # Spanish destinations: every coordinate inside mainland Spain's bounding box.
+        outside = session.scalar(
+            select(func.count()).where(
+                (Destino.Latitud < 35.9) | (Destino.Latitud > 43.9) | (Destino.Longitud < -9.4) | (Destino.Longitud > 3.4)
+            )
+        )
+        assert outside == 0
