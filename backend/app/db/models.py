@@ -115,4 +115,30 @@ class LineaPedido(Base):
     producto: Mapped[Producto] = relationship()
 
 
+class ConfiguracionFlota(Base):
+    """Fleet configurations saved from the Fleet screen (application table, migration 0002).
+
+    Homogeneous fleet: every truck has the same capacity, average speed and cost per km. The most recent
+    configuration is the current one, used by default for new optimizations.
+    """
+
+    __tablename__ = "ConfiguracionesFlota"
+    __table_args__ = (
+        CheckConstraint("CapacidadUnidades > 0", name="CK_ConfiguracionesFlota_Capacidad"),
+        CheckConstraint("VelocidadKmh > 0", name="CK_ConfiguracionesFlota_Velocidad"),
+        CheckConstraint("CostePorKm > 0", name="CK_ConfiguracionesFlota_Coste"),
+        CheckConstraint(
+            "HorasMaxConduccion IS NULL OR HorasMaxConduccion > 0", name="CK_ConfiguracionesFlota_HorasMax"
+        ),
+    )
+
+    IdFlota: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    CapacidadUnidades: Mapped[int] = mapped_column(Integer)
+    VelocidadKmh: Mapped[Decimal] = mapped_column(Numeric(7, 2))
+    CostePorKm: Mapped[Decimal] = mapped_column(Numeric(10, 4))
+    HorasMaxConduccion: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    FechaCreacion: Mapped[datetime] = mapped_column(DateTime, server_default=func.getdate())
+
+
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
+APP_TABLES = [ConfiguracionFlota.__tablename__]

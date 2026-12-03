@@ -78,8 +78,10 @@ def main() -> None:
         print(f"Restoring {BACKUP_NAME} as {name} ({len(files)} files)")
         sqlcmd(f"RESTORE DATABASE [{name}] FROM DISK = N'{backup}' WITH {moves}, REPLACE, RECOVERY, STATS = 25")
 
-    # The restored schema is revision 0001: record it so later migrations apply on top.
+    # The restored schema is revision 0001: record it, then apply the application migrations on top
+    # (ConfiguracionesFlota and the test fleet F001, ...).
     subprocess.run([sys.executable, "-m", "alembic", "stamp", "0001_class_baseline"], cwd=BACKEND, check=True)
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, check=True)
 
     counts = sqlcmd(
         "SELECT t.name, SUM(p.rows) FROM sys.tables t JOIN sys.partitions p ON p.object_id = t.object_id "

@@ -126,12 +126,12 @@ def main() -> None:
             count = db.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one()
             check(count == expected, f"{table}: {count:,} rows (expected {expected:,})")
 
-        print("Schema")
+        print("Schema of the class tables")
         found = dict(
             db.execute(
                 text(
                     "SELECT type_desc, COUNT(*) FROM sys.objects WHERE type IN ('PK','UQ','F','C') "
-                    "AND OBJECT_NAME(parent_object_id) <> 'alembic_version' GROUP BY type_desc"
+                    f"AND OBJECT_NAME(parent_object_id) IN ({', '.join(repr(t) for t in EXPECTED_ROWS)}) GROUP BY type_desc"
                 )
             ).all()
         )

@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.db.models import CLASS_TABLES, Destino, LineaPedido, Pedido, Producto
+from app.db.models import APP_TABLES, CLASS_TABLES, Destino, LineaPedido, Pedido, Producto
 from app.db.session import get_engine, get_session
 from app.main import app
 
@@ -73,7 +73,7 @@ def test_health_with_the_class_database(client: TestClient):
     assert body["status"] == "ok"
     assert body["database"]["name"] == "BDIADelivery"
     tables = body["database"]["tables"]
-    assert set(tables) == set(CLASS_TABLES)
+    assert set(tables) == set(CLASS_TABLES + APP_TABLES)
     assert all(count and count > 0 for count in tables.values())
 
 

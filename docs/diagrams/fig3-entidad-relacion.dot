@@ -2,7 +2,7 @@
 // (fuente Graphviz; PNG con docs/diagrams/render.mjs). Tablas, columnas, tipos y claves tal como existen en la base de datos.
 digraph er {
   graph [fontname="Helvetica", fontsize=16, labelloc=b, rankdir=LR, pad=0.4, nodesep=0.6, ranksep=1.1,
-         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
+         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (azul: tablas de clase; azul intenso: tablas de la aplicación; PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
   node  [fontname="Helvetica", fontsize=13, shape=plain];
   edge  [fontname="Helvetica", fontsize=12, color="#555555", penwidth=1.3, arrowhead=crow, arrowtail=tee, dir=both, arrowsize=1.1];
 
@@ -64,6 +64,17 @@ digraph er {
       <TR><TD ALIGN="LEFT">Cantidad SMALLINT 1–500</TD></TR>
     </TABLE>>];
 
+  ConfiguracionesFlota [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>ConfiguracionesFlota</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdFlota INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">CapacidadUnidades INT &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">VelocidadKmh DECIMAL(7,2) &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">CostePorKm DECIMAL(10,4) &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">HorasMaxConduccion DECIMAL(5,2) NULL &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME = GETDATE()</TD></TR>
+    </TABLE>>];
+
   Provincias:id -> Destinos:prov [label="1:N"];
   Clientes:id -> Pedidos:cli [label="1:N"];
   Destinos:id -> Pedidos:dest [label="1:N"];
@@ -72,4 +83,5 @@ digraph er {
 
   { rank=same; Provincias; Clientes; }
   { rank=same; Destinos; Productos; }
+  { rank=same; LineasPedido; ConfiguracionesFlota; }
 }

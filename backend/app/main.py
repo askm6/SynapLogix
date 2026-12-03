@@ -7,15 +7,18 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.catalog import router as catalog_router
+from app.api.fleet import router as fleet_router
 from app.core.config import get_settings
-from app.db.models import CLASS_TABLES
+from app.db.models import APP_TABLES, CLASS_TABLES
 from app.db.session import get_session
 
 app = FastAPI(
@@ -31,6 +34,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(catalog_router)
+app.include_router(fleet_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+    """Invalid input answers 422 in the shape of the contract (section 5.6): {"detail": {"message", "field"}},
+    naming the first invalid field, so the frontend can show the message under it."""
+    first = error.errors()[0]
+    location = [str(part) for part in first.get("loc", ()) if part not in ("body", "query", "path")]
+    field = ".".join(location) or None
+    message = first.get("msg", "Invalid value")
+    return JSONResponse(
+        status_code=422,
+        content={"detail": {"message": f"{field}: {message}" if field else message, "field": field}},
+    )
 
 
 @app.get("/health", tags=["system"])
@@ -53,6 +71,6 @@ def health(session: Annotated[Session, Depends(get_session)]) -> dict[str, objec
         "database": {
             "status": "ok",
             "name": database,
-            "tables": {table: counts.get(table) for table in CLASS_TABLES},
+            "tables": {table: counts.get(table) for table in CLASS_TABLES + APP_TABLES},
         },
     }

@@ -37,8 +37,8 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 |------|--------|
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
-| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations |
-| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database; the Data screen works against it. Imports, generation, fleet, optimization and results are next |
+| Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; first application table: `ConfiguracionesFlota` |
+| REST API (FastAPI) | Started: `GET /health` and the catalog reads (`/products`, `/destinations`, `/scenarios`, `/orders`, `/orders/lines`) over the class database and the fleet configurations (`GET /fleet`, `GET /fleet/current`, `POST /fleet`); the Data and Fleet screens work against it. Imports, generation, optimization and results are next |
 | OSRM, OR-Tools | Not started |
 
 ### Calculation core
@@ -60,7 +60,7 @@ The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with Op
 
 The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
 
-The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads of the API contract and the interactive documentation at `/docs`. Schema changes go through Alembic migrations (`backend/migrations`).
+The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalog reads and the fleet configurations of the API contract, and the interactive documentation at `/docs`. Invalid input is answered with `422` and `{"detail": {"message", "field"}}`, the error format of the contract. Schema changes go through Alembic migrations (`backend/migrations`); the application's own tables are added there without changing the class tables, starting with `ConfiguracionesFlota` (migration `0002`).
 
 How the catalog reads map the class tables to the contract:
 
@@ -74,9 +74,11 @@ How the catalog reads map the class tables to the contract:
 
 An unknown scenario answers `404` with `{"detail": {"message": ..., "field": "scenario_id"}}`.
 
+The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists every configuration, newest first; `GET /fleet/current` returns the most recent one; `POST /fleet` saves a new one, which becomes current, and answers `201` with its `fleet_id` (`F` and three digits). They apply the same rules as the Fleet screen: capacity a positive whole number, speed and cost per km above 0, driving-hours limit above 0 or `null`, and no other fields.
+
 ### Not implemented yet
 
-The endpoints of the API contract, the OSRM routing engine and the OR-Tools solver.
+The remaining endpoints of the API contract (imports, generation, optimization and results), the OSRM routing engine and the OR-Tools solver.
 
 ## Repository structure
 
@@ -94,13 +96,14 @@ backend/
   app/
     main.py              FastAPI application: CORS, GET /health and the routers
     api/catalog.py       GET /products, /destinations, /scenarios, /orders, /orders/lines
+    api/fleet.py         GET /fleet, GET /fleet/current, POST /fleet
     api/schemas.py       response models of the API contract
     core/config.py       settings from .env (database connection, CORS)
-    db/models.py         SQLAlchemy models of the six class tables
+    db/models.py         SQLAlchemy models of the six class tables and the application tables
     db/session.py        engine and per-request session
-  migrations/            Alembic: 0001_class_baseline is the schema of the class script
+  migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 adds ConfiguracionesFlota
   scripts/
-    restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak and stamps the baseline
+    restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak, stamps the baseline and applies the migrations
     verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump
 database/
   README.md              tables of BDIADelivery, backups and schema changes
@@ -143,7 +146,7 @@ You need Docker Desktop and the **ODBC Driver 18 (or 17) for SQL Server**, and t
 cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong password
 cp <path>/BDIADelivery_SQLServer.bak database/backups/
 docker compose up -d db              # SQL Server 2022 on port 1433
-python backend/scripts/restore_class_db.py   # restores BDIADelivery and stamps the Alembic baseline
+python backend/scripts/restore_class_db.py   # restores BDIADelivery, stamps the baseline, applies the migrations
 python backend/scripts/verify_class_db.py    # checks that it is the complete and correct class database
 cd backend
 uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
