@@ -22,12 +22,15 @@ Tables SynapLogix adds through its own migrations, next to the class tables and 
 | Table | Rows | Key | Content |
 |-------|-----:|-----|---------|
 | `ConfiguracionesFlota` | 1 | `IdFlota` | Fleet configurations saved from the Fleet screen (`F001`, `F002`, ... in the API): capacity in product units, average speed (km/h), cost per km and an optional daily driving-hours limit, all checked > 0, and the creation date. The most recent one is the current fleet. Migration `0002` creates it with the test fleet of the report as `F001` (60,000 units, 70 km/h, €1.10/km, no limit) |
-| `Ejecuciones` | 0 | `IdEjecucion` | Optimization runs (`RUN0001`, ... in the API): scenario, fleet (FK), algorithm, time limit, status (`queued`, `running`, `done`, `failed`), progress 0 to 1, message, and when done the indicators of section 7.1 and the validator's result |
+| `Escenarios` | 1 | `IdEscenario` | Every scenario: `BDIA` (the class orders, real, origin `class`), and generated ones (`GEN0001`, ..., training, origin `generated`, with seed, number of orders, mean lines and maximum units) |
+| `PedidosEscenario` | 0 | `IdEscenario`, `NumeroPedido` | Orders of generated scenarios (`ORD0001`, ... in the API): date, customer and destination (FKs to the class tables) |
+| `LineasPedidoEscenario` | 0 | `IdEscenario`, `NumeroPedido`, `NumeroLinea` | Their lines: product (FK to `Productos`) and quantity (> 0) |
+| `Ejecuciones` | 0 | `IdEjecucion` | Optimization runs (`RUN0001`, ... in the API): scenario (FK), fleet (FK), algorithm, time limit, status (`queued`, `running`, `done`, `failed`), progress 0 to 1, message, and when done the indicators of section 7.1 and the validator's result |
 | `Rutas` | 0 | `IdRuta` | One route per truck of a run (unique truck number per run): km, duration, units, load factor, departure and return |
-| `Paradas` | 0 | `IdRuta`, `Orden` | The stops of a route in visiting order: order and destination (FKs to the class tables), estimated arrival and expiry margin |
+| `Paradas` | 0 | `IdRuta`, `Orden` | The stops of a route in visiting order: order (API identifier), destination (FK to `Destinos`), estimated arrival and expiry margin |
 | `PedidosInviables` | 0 | `IdEjecucion`, `IdPedido` | Orders of a run no truck can serve: `does_not_fit` (ERR-04) or `would_expire` (ERR-05) |
 
-Deleting a run deletes its routes, stops and infeasible orders (`ON DELETE CASCADE`).
+Deleting a scenario deletes its orders and its runs, and deleting a run deletes its routes, stops and infeasible orders (`ON DELETE CASCADE`). Stops and infeasible orders keep the order identifier of the API as text (`"25"` for a class order, `ORD0001` for a generated one), without a foreign key, because a run's orders come from either place.
 
 Class foreign keys: `Destinos.IdProvincia → Provincias`, `Pedidos.IdCliente → Clientes`, `Pedidos.IdDestino → Destinos`, `LineasPedido.IdPedido → Pedidos`, `LineasPedido.IdProducto → Productos`. The same product can appear on several lines of an order (1,130 order/product pairs do): lines are identified by `NumeroLinea`, never by the product.
 
@@ -83,5 +86,6 @@ Schema changes go through Alembic migrations in `backend/migrations/`. The first
 | `0001_class_baseline` | The six class tables, as in the class script |
 | `0002_fleet_configurations` | `ConfiguracionesFlota`, with the test fleet `F001` |
 | `0003_optimization_runs` | `Ejecuciones`, `Rutas`, `Paradas` and `PedidosInviables` |
+| `0004_scenarios` | `Escenarios` (with `BDIA`), `PedidosEscenario`, `LineasPedidoEscenario`; runs reference their scenario; order identifiers of the results become text |
 
-The tables the application still needs (generated and imported scenarios) will be added the same way, without changing the class tables. On a database restored before these migrations existed, run `alembic upgrade head` from `backend/`.
+Imported scenarios will be added the same way, without changing the class tables. On a database restored before these migrations existed, run `alembic upgrade head` from `backend/`.

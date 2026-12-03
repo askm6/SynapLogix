@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.catalog import router as catalog_router
 from app.api.fleet import router as fleet_router
 from app.api.optimize import router as optimize_router
+from app.api.scenarios import router as scenarios_router
 from app.core.config import get_settings
 from app.db.models import APP_TABLES, CLASS_TABLES
 from app.db.session import get_session
@@ -51,6 +52,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(catalog_router)
+app.include_router(scenarios_router)
 app.include_router(fleet_router)
 app.include_router(optimize_router)
 

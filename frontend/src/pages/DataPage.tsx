@@ -30,6 +30,9 @@ import type { Destination, Product } from '@/types/entities';
 
 type Tab = 'scenarios' | 'import' | 'catalog';
 
+/** Scenarios that cannot be deleted: S1 of mock mode and BDIA, the class database, with the API. */
+const FIXED_SCENARIOS = new Set(['S1', 'BDIA']);
+
 function ScenarioOrders({ scenarioId, name }: { scenarioId: string; name: string }) {
   const { t, f } = useI18n();
   const orders = useOrders(scenarioId);
@@ -137,7 +140,7 @@ function ScenariosTab() {
                         onClick={() => setScenarioId(s.scenario_id)}
                         aria-label={`${t('data.viewOrders')} ${s.name}`}
                       />
-                      {s.scenario_id !== 'S1' && (
+                      {!FIXED_SCENARIOS.has(s.scenario_id) && (
                         <Button
                           size="sm"
                           variant="danger"

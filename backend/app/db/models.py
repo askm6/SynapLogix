@@ -9,14 +9,16 @@ placeholder type so the column exists in the metadata, but it is not loaded with
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Integer,
     Numeric,
     SmallInteger,
@@ -148,6 +150,66 @@ class ConfiguracionFlota(Base):
 SECONDS = DATETIME2(precision=0)
 
 
+class Escenario(Base):
+    """A scenario (migration 0004): the class orders (BDIA, origin "class") or a generated one (GEN0001, ...,
+    origin "generated", with its parameters and seed). Deleting one deletes its orders and its runs."""
+
+    __tablename__ = "Escenarios"
+    __table_args__ = (
+        CheckConstraint("Tipo IN ('training', 'real')", name="CK_Escenarios_Tipo"),
+        CheckConstraint("Origen IN ('class', 'generated', 'imported')", name="CK_Escenarios_Origen"),
+        CheckConstraint(
+            "Origen <> 'generated' OR (Semilla >= 0 AND NumPedidos > 0 AND MediaLineas > 0 AND MaxUnidades > 0)",
+            name="CK_Escenarios_Generado",
+        ),
+    )
+
+    IdEscenario: Mapped[str] = mapped_column(String(20), primary_key=True)
+    Nombre: Mapped[str] = mapped_column(Unicode(150))
+    Tipo: Mapped[str] = mapped_column(String(10))
+    Origen: Mapped[str] = mapped_column(String(10))
+    Semilla: Mapped[int | None] = mapped_column(Integer)
+    NumPedidos: Mapped[int | None] = mapped_column(Integer)
+    MediaLineas: Mapped[int | None] = mapped_column(Integer)
+    MaxUnidades: Mapped[int | None] = mapped_column(Integer)
+    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+
+
+class PedidoEscenario(Base):
+    """An order of a generated scenario (the orders of BDIA stay in Pedidos)."""
+
+    __tablename__ = "PedidosEscenario"
+    __table_args__ = (CheckConstraint("NumeroPedido > 0", name="CK_PedidosEscenario_Numero"),)
+
+    IdEscenario: Mapped[str] = mapped_column(
+        ForeignKey("Escenarios.IdEscenario", name="FK_PedidosEscenario_Escenario", ondelete="CASCADE"), primary_key=True
+    )
+    NumeroPedido: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    FechaPedido: Mapped[date] = mapped_column(Date)
+    IdCliente: Mapped[int] = mapped_column(ForeignKey("Clientes.IdCliente", name="FK_PedidosEscenario_Cliente"))
+    IdDestino: Mapped[int] = mapped_column(ForeignKey("Destinos.IdDestino", name="FK_PedidosEscenario_Destino"))
+
+
+class LineaPedidoEscenario(Base):
+    """A line of an order of a generated scenario."""
+
+    __tablename__ = "LineasPedidoEscenario"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["IdEscenario", "NumeroPedido"], ["PedidosEscenario.IdEscenario", "PedidosEscenario.NumeroPedido"],
+            name="FK_LineasPedidoEscenario_Pedido", ondelete="CASCADE",
+        ),
+        CheckConstraint("NumeroLinea > 0", name="CK_LineasPedidoEscenario_Linea"),
+        CheckConstraint("Cantidad > 0", name="CK_LineasPedidoEscenario_Cantidad"),
+    )
+
+    IdEscenario: Mapped[str] = mapped_column(String(20), primary_key=True)
+    NumeroPedido: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    NumeroLinea: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    IdProducto: Mapped[int] = mapped_column(ForeignKey("Productos.IdProducto", name="FK_LineasPedidoEscenario_Producto"))
+    Cantidad: Mapped[int] = mapped_column(Integer)
+
+
 class Ejecucion(Base):
     """One optimization run (POST /optimize, migration 0003): status and progress while it runs, then the
     indicators of section 7.1. Deleting it deletes its routes, stops and infeasible orders."""
@@ -164,7 +226,9 @@ class Ejecucion(Base):
     )
 
     IdEjecucion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    IdEscenario: Mapped[str] = mapped_column(String(20))
+    IdEscenario: Mapped[str] = mapped_column(
+        ForeignKey("Escenarios.IdEscenario", name="FK_Ejecuciones_Escenario", ondelete="CASCADE")
+    )
     IdFlota: Mapped[int] = mapped_column(ForeignKey("ConfiguracionesFlota.IdFlota", name="FK_Ejecuciones_Flota"))
     Algoritmo: Mapped[str] = mapped_column(String(20))
     LimiteTiempoS: Mapped[int] = mapped_column(Integer)
@@ -233,7 +297,7 @@ class Parada(Base):
         ForeignKey("Rutas.IdRuta", name="FK_Paradas_Ruta", ondelete="CASCADE"), primary_key=True
     )
     Orden: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
-    IdPedido: Mapped[int] = mapped_column(ForeignKey("Pedidos.IdPedido", name="FK_Paradas_Pedido"))
+    IdPedido: Mapped[str] = mapped_column(String(20))  # order identifier of the API ("25", "ORD0001")
     IdDestino: Mapped[int] = mapped_column(ForeignKey("Destinos.IdDestino", name="FK_Paradas_Destino"))
     LlegadaEstimada: Mapped[datetime] = mapped_column(SECONDS)
     MargenCaducidadH: Mapped[Decimal] = mapped_column(Numeric(10, 1))
@@ -249,12 +313,14 @@ class PedidoInviable(Base):
         ForeignKey("Ejecuciones.IdEjecucion", name="FK_PedidosInviables_Ejecucion", ondelete="CASCADE"),
         primary_key=True,
     )
-    IdPedido: Mapped[int] = mapped_column(
-        ForeignKey("Pedidos.IdPedido", name="FK_PedidosInviables_Pedido"), primary_key=True
-    )
+    IdPedido: Mapped[str] = mapped_column(String(20), primary_key=True)  # order identifier of the API
     Motivo: Mapped[str] = mapped_column(String(20))
     Unidades: Mapped[int] = mapped_column(Integer)
 
 
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
-APP_TABLES = [model.__tablename__ for model in (ConfiguracionFlota, Ejecucion, Ruta, Parada, PedidoInviable)]
+APP_TABLES = [
+    model.__tablename__
+    for model in (ConfiguracionFlota, Escenario, PedidoEscenario, LineaPedidoEscenario, Ejecucion, Ruta, Parada,
+                  PedidoInviable)
+]

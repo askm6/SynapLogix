@@ -1,7 +1,7 @@
 /**
  * Minimal fetch wrapper for the FastAPI backend (section 5.6: 400, 404, 422 and 500 carry a message and a
  * field). Every response is checked against its schema (schemas.ts); a request that gets no answer in
- * 30 seconds is aborted.
+ * 30 seconds is aborted, or in the time a call asks for (generating the largest scenario takes longer).
  */
 import type { ZodType } from 'zod';
 
@@ -37,6 +37,7 @@ async function request<T>(
   schema: ZodType<T> | null,
   body?: unknown,
   query?: Query,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<T> {
   let response: Response;
   try {
@@ -44,7 +45,7 @@ async function request<T>(
       method,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     throw new ApiError(0, (error as Error).name === 'TimeoutError' ? 'timeout' : 'network');
@@ -84,6 +85,7 @@ async function request<T>(
 export const http = {
   get: <T>(path: string, schema: ZodType<T>, query?: Query) =>
     request<T>('GET', path, schema, undefined, query),
-  post: <T>(path: string, schema: ZodType<T>, body?: unknown) => request<T>('POST', path, schema, body),
+  post: <T>(path: string, schema: ZodType<T>, body?: unknown, timeoutMs?: number) =>
+    request<T>('POST', path, schema, body, undefined, timeoutMs),
   delete: (path: string) => request<void>('DELETE', path, null),
 };

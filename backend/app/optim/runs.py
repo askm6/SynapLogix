@@ -25,14 +25,13 @@ from decimal import Decimal
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api.catalog import CLASS_SCENARIO_ID, DEPOT as DEPOT_DESTINATION
+from app.api.catalog import DEPOT as DEPOT_DESTINATION
+from app.db import scenarios
 from app.db.models import (
     ConfiguracionFlota,
     Destino,
     Ejecucion,
-    LineaPedido,
     Parada,
-    Pedido,
     PedidoInviable,
     Producto,
     Ruta,
@@ -83,39 +82,37 @@ class Problem:
 
 
 def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) -> Problem:
-    """Orders, lines, products and destinations of a scenario, as the core's data model."""
-    if scenario_id != CLASS_SCENARIO_ID:
+    """Orders, lines, products and destinations of a scenario (class or generated), as the core's data model."""
+    scenario = scenarios.get(session, scenario_id)
+    if scenario is None:
         raise ValueError(f"Unknown scenario {scenario_id}")
-    lines: dict[int, list[OrderLine]] = defaultdict(list)
-    product_ids: set[int] = set()
-    for id_pedido, id_producto, cantidad in session.execute(
-        select(LineaPedido.IdPedido, LineaPedido.IdProducto, LineaPedido.Cantidad).order_by(
-            LineaPedido.IdPedido, LineaPedido.NumeroLinea
-        )
-    ):
-        lines[id_pedido].append(OrderLine(product=str(id_producto), quantity=cantidad))
-        product_ids.add(id_producto)
+    lines: dict[str, list[OrderLine]] = defaultdict(list)
+    for line in scenarios.lines(session, scenario):
+        lines[line.order_id].append(OrderLine(product=line.product_id, quantity=line.quantity))
     orders = [
-        Order(id=str(p.IdPedido), order_date=p.FechaPedido.date(), customer=str(p.IdCliente),
-              destination=str(p.IdDestino), lines=lines[p.IdPedido])
-        for p in session.execute(select(Pedido).order_by(Pedido.IdPedido)).scalars()
-        if lines[p.IdPedido]
+        Order(id=o.order_id, order_date=o.order_date, customer=o.customer_id, destination=o.destination_id,
+              lines=lines[o.order_id])
+        for o in scenarios.orders(session, scenario)
+        if lines[o.order_id]
     ]
+    # The catalog is small (10,000 products, 1,500 destinations): read it whole and keep what the orders use,
+    # instead of an IN list that would exceed SQL Server's 2,100 parameters.
+    product_ids = {line.product for order in orders for line in order.lines}
     products = {
         str(p.IdProducto): Product(str(p.IdProducto), p.Nombre, float(p.PrecioVenta), p.TiempoFabricacionMedioDias,
                                    p.CaducidadDias)
-        for p in session.execute(select(Producto).where(Producto.IdProducto.in_(product_ids))).scalars()
+        for p in session.execute(select(Producto)).scalars()
+        if str(p.IdProducto) in product_ids
     }
-    destination_ids = {int(o.destination) for o in orders}
+    destination_ids = {o.destination for o in orders}
     destinations = {
         DEPOT: Destination(DEPOT, DEPOT_DESTINATION.name, DEPOT_DESTINATION.latitude, DEPOT_DESTINATION.longitude)
     }
     for id_, ciudad, lat, lon in session.execute(
-        select(Destino.IdDestino, Destino.Ciudad, Destino.Latitud, Destino.Longitud).where(
-            Destino.IdDestino.in_(destination_ids)
-        )
+        select(Destino.IdDestino, Destino.Ciudad, Destino.Latitud, Destino.Longitud)
     ):
-        destinations[str(id_)] = Destination(str(id_), ciudad, float(lat), float(lon))
+        if str(id_) in destination_ids:
+            destinations[str(id_)] = Destination(str(id_), ciudad, float(lat), float(lon))
     return Problem(
         orders,
         products,
@@ -204,7 +201,7 @@ def store(session: Session, run: Ejecucion, solution: Solution) -> None:
         for k, (order, arrival) in enumerate(zip(route, arrivals), 1):
             margin = (inst.deadline[order] - arrival).total_seconds() / 3600
             ruta.paradas.append(Parada(
-                Orden=k, IdPedido=int(order), IdDestino=int(inst.destination[order]),
+                Orden=k, IdPedido=order, IdDestino=int(inst.destination[order]),
                 LlegadaEstimada=_second(arrival), MargenCaducidadH=Decimal(f"{margin:.1f}"),
             ))
             margin_sum += margin
@@ -214,7 +211,7 @@ def store(session: Session, run: Ejecucion, solution: Solution) -> None:
         total_hours += duration
         load_sum += units / fleet.capacity_units
     for order, reason in solution.infeasible.items():
-        run.inviables.append(PedidoInviable(IdPedido=int(order), Motivo=REASONS.get(reason, "would_expire"),
+        run.inviables.append(PedidoInviable(IdPedido=order, Motivo=REASONS.get(reason, "would_expire"),
                                             Unidades=inst.units[order]))
     n = len(solution.routes)
     run.NumCamiones = n

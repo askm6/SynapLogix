@@ -12,8 +12,11 @@ from app.core.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
-    # pool_pre_ping drops connections the server closed (container restarts); fast_executemany speeds up imports.
-    return create_engine(get_settings().sqlalchemy_url, pool_pre_ping=True, fast_executemany=True)
+    # pool_pre_ping drops connections the server closed (container restarts). Inserts of many rows go through
+    # pyodbc's fast_executemany instead of SQLAlchemy's "insertmanyvalues" batches, which were slower here.
+    return create_engine(
+        get_settings().sqlalchemy_url, pool_pre_ping=True, fast_executemany=True, use_insertmanyvalues=False
+    )
 
 
 @lru_cache

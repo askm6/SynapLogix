@@ -75,11 +75,41 @@ digraph er {
       <TR><TD ALIGN="LEFT">FechaCreacion DATETIME = GETDATE()</TD></TR>
     </TABLE>>];
 
+  Escenarios [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Escenarios</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdEscenario VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">Tipo, Origen VARCHAR(10)</TD></TR>
+      <TR><TD ALIGN="LEFT">Semilla, NumPedidos INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">MediaLineas, MaxUnidades INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  PedidosEscenario [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PedidosEscenario</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">NumeroPedido INT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaPedido DATE</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="cli">IdCliente INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
+    </TABLE>>];
+
+  LineasPedidoEscenario [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>LineasPedidoEscenario</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ped">IdEscenario, NumeroPedido (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumeroLinea SMALLINT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="prod">IdProducto INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Cantidad INT &gt; 0</TD></TR>
+    </TABLE>>];
+
   Ejecuciones [label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Ejecuciones</B></FONT></TD></TR>
       <TR><TD ALIGN="LEFT" PORT="id">IdEjecucion INT IDENTITY (PK)</TD></TR>
-      <TR><TD ALIGN="LEFT">IdEscenario VARCHAR(20)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (FK)</TD></TR>
       <TR><TD ALIGN="LEFT" PORT="flota">IdFlota INT (FK)</TD></TR>
       <TR><TD ALIGN="LEFT">Algoritmo, Estado, Mensaje VARCHAR</TD></TR>
       <TR><TD ALIGN="LEFT">LimiteTiempoS INT · Progreso 0–1</TD></TR>
@@ -104,7 +134,7 @@ digraph er {
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Paradas</B></FONT></TD></TR>
       <TR><TD ALIGN="LEFT" PORT="ruta">IdRuta INT (PK, FK)</TD></TR>
       <TR><TD ALIGN="LEFT">Orden SMALLINT (PK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="ped">IdPedido BIGINT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdPedido VARCHAR(20)</TD></TR>
       <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
       <TR><TD ALIGN="LEFT">LlegadaEstimada DATETIME2(0)</TD></TR>
       <TR><TD ALIGN="LEFT">MargenCaducidadH DECIMAL</TD></TR>
@@ -114,7 +144,7 @@ digraph er {
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PedidosInviables</B></FONT></TD></TR>
       <TR><TD ALIGN="LEFT" PORT="ej">IdEjecucion INT (PK, FK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="ped">IdPedido BIGINT (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdPedido VARCHAR(20) (PK)</TD></TR>
       <TR><TD ALIGN="LEFT">Motivo VARCHAR(20)</TD></TR>
       <TR><TD ALIGN="LEFT">Unidades INT</TD></TR>
     </TABLE>>];
@@ -128,9 +158,13 @@ digraph er {
   Ejecuciones:id -> Rutas:ej [label="1:N"];
   Rutas:id -> Paradas:ruta [label="1:N"];
   Ejecuciones:id -> PedidosInviables:ej [label="1:N"];
-  Pedidos:id -> Paradas:ped [label="1:N", style=dashed];
   Destinos:id -> Paradas:dest [label="1:N", style=dashed];
-  Pedidos:id -> PedidosInviables:ped [label="1:N", style=dashed];
+  Escenarios:id -> Ejecuciones:esc [label="1:N"];
+  Escenarios:id -> PedidosEscenario:esc [label="1:N"];
+  PedidosEscenario:id -> LineasPedidoEscenario:ped [label="1:N"];
+  Clientes:id -> PedidosEscenario:cli [label="1:N", style=dashed];
+  Destinos:id -> PedidosEscenario:dest [label="1:N", style=dashed];
+  Productos:id -> LineasPedidoEscenario:prod [label="1:N", style=dashed];
 
   { rank=same; Provincias; Clientes; }
   { rank=same; Destinos; Productos; }

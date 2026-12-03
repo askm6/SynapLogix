@@ -16,7 +16,6 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.catalog import CLASS_SCENARIO_ID, CLASS_SCENARIO_NAME
 from app.api.fleet import fleet_id, parse_fleet_id
 from app.api.schemas import (
     ErrorDetail,
@@ -30,13 +29,13 @@ from app.api.schemas import (
     RouteDetail,
     Stop,
 )
-from app.db.models import ConfiguracionFlota, Ejecucion, Pedido, Ruta
+from app.db import scenarios
+from app.db.models import ConfiguracionFlota, Ejecucion, Escenario, Ruta
 from app.db.session import get_session
 from app.optim import runs
 
 router = APIRouter(tags=["optimization"])
 SessionDep = Annotated[Session, Depends(get_session)]
-SCENARIO_NAMES = {CLASS_SCENARIO_ID: CLASS_SCENARIO_NAME}
 NOT_FOUND = {404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario, fleet or run"}}
 
 
@@ -74,7 +73,7 @@ def _find(session: Session, run_id: str) -> Ejecucion:
 @router.post("/optimize", response_model=OptimizeResponse, status_code=202, responses=NOT_FOUND)
 def optimize(request: OptimizeRequest, session: SessionDep) -> OptimizeResponse:
     """Queues an optimization of a scenario with a saved fleet and returns its run_id at once."""
-    if request.scenario_id not in SCENARIO_NAMES:
+    if scenarios.get(session, request.scenario_id) is None:
         raise _not_found(f"Unknown scenario {request.scenario_id}", "scenario_id")
     id_flota = parse_fleet_id(request.fleet_id)
     if id_flota is None or session.get(ConfiguracionFlota, id_flota) is None:
@@ -105,7 +104,7 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
         "run": _run(row),
         "status": row.Estado,
         "progress": float(row.Progreso),
-        "scenario_name": SCENARIO_NAMES.get(row.IdEscenario, row.IdEscenario),
+        "scenario_name": session.get(Escenario, row.IdEscenario).Nombre,
         "fleet": FleetSnapshot(
             fleet_id=fleet_id(flota.IdFlota),
             capacity_units=flota.CapacidadUnidades,
@@ -129,9 +128,9 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
             select(Ruta).where(Ruta.IdEjecucion == row.IdEjecucion).options(selectinload(Ruta.paradas))
             .order_by(Ruta.NumeroCamion)
         ).scalars().all()
-        destinations = dict(session.execute(
-            select(Pedido.IdPedido, Pedido.IdDestino).where(Pedido.IdPedido.in_([i.IdPedido for i in row.inviables]))
-        ).all()) if row.inviables else {}
+        destinations = scenarios.destinations_of(
+            session, session.get(Escenario, row.IdEscenario), (i.IdPedido for i in row.inviables)
+        ) if row.inviables else {}
         detail.update(
             kpis=RunKpis(
                 total_hours=float(row.HorasTotales),
@@ -152,14 +151,14 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
             stops=[
                 Stop(
                     route_id=runs.route_id(name, r.NumeroCamion), stop_order=p.Orden,
-                    destination_id=str(p.IdDestino), order_id=str(p.IdPedido),
+                    destination_id=str(p.IdDestino), order_id=p.IdPedido,
                     estimated_arrival=_iso(p.LlegadaEstimada), expiry_margin_h=float(p.MargenCaducidadH),
                 )
                 for r in rutas
                 for p in r.paradas
             ],
             infeasible=[
-                InfeasibleOrder(order_id=str(i.IdPedido), destination_id=str(destinations[i.IdPedido]),
+                InfeasibleOrder(order_id=i.IdPedido, destination_id=destinations[i.IdPedido],
                                 units=i.Unidades, reason=i.Motivo)
                 for i in row.inviables
             ],
