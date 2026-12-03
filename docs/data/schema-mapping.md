@@ -1,0 +1,169 @@
+# Source Data Mapping
+
+## Scope
+
+This document records verified source structures and proposed mappings
+to the application model.
+
+The supplied database versions are provisional. SQL definitions have
+been inspected without executing the scripts or restoring the backup.
+
+## Orders and Order Lines
+
+The following key definitions are consistent across the supplied
+SQL Server scripts and the MySQL dump.
+
+| Source table | Primary key | Meaning |
+|---|---|---|
+| Pedidos | IdPedido | Identifies an order. |
+| LineasPedido | IdPedido, NumeroLinea | Identifies a line within an order. |
+
+Each order line carries its parent order identifier in `IdPedido`.
+`IdProducto` identifies the product, not the order line.
+
+## Proposed Field Mapping
+
+| Source field | Application field | Rule |
+|---|---|---|
+| Pedidos.IdPedido | order_id | Preserve the source identifier. |
+| Pedidos.FechaPedido | order_date | Preserve the supplied date and time until temporal conversion rules are agreed. |
+| Pedidos.IdCliente | customer_id | Preserve the customer reference. |
+| Pedidos.IdDestino | destination_id | Preserve the destination reference. |
+| LineasPedido.IdPedido | order_id | Link the line to its parent order. |
+| LineasPedido.NumeroLinea | line_number | Preserve line identity within the order. |
+| LineasPedido.IdProducto | product_id | Preserve the product reference. |
+| LineasPedido.Cantidad | quantity | Preserve the quantity without aggregation. |
+
+Application field names are proposed and must be coordinated with the
+shared contracts.
+
+## Repeated Products
+
+Two lines may reference the same product while having different line
+numbers. They must remain separate after import.
+
+For example, order 100 with product 25 on lines 1 and 2, containing
+20 and 30 units respectively, must retain both lines and total 50 units.
+
+Using only `order_id` and `product_id` as the line identifier would
+incorrectly treat these records as duplicates.
+
+## Sources Inspected
+
+- `bdiadelivery (1).sql`
+- `bdiadelivery_story (1).sql`
+- `BDIADelivery_MySQL.sql` from the supplied archive
+
+The `BDIADelivery_SQLServer.bak` backup has not been restored or verified.
+
+## Order Line Constraints
+
+The inspected SQL Server scripts and MySQL dump declare these rules:
+
+| Field or combination | Declared constraint |
+|---|---|
+| IdPedido, NumeroLinea | Unique primary key. Neither field may be null. |
+| IdPedido | Must reference an existing record in Pedidos. |
+| IdProducto | Must reference an existing record in Productos. |
+| Cantidad | Required integer between 1 and 500, inclusive. |
+
+These findings describe the SQL definitions. Enforcement has not been
+verified against a running database.
+
+## Import Validation Examples
+
+| Case | Expected outcome |
+|---|---|
+| Two different line numbers containing the same product | Preserve both lines. |
+| Two records with the same order ID and line number | Report a duplicate line identifier. Do not silently overwrite either record. |
+| A line references an unknown order | Report the missing order reference. |
+| A line references an unknown product | Report the missing product reference. |
+| Quantity is 0 or 501 | Report a quantity outside the declared range. |
+| Quantity is 1 or 500 | Accept the quantity if the remaining fields are valid. |
+
+The import layer must check these rules even when data is read from
+files rather than directly from a database.
+
+## Product Mapping
+
+| Source field | Proposed application field | Mapping rule |
+|---|---|---|
+| IdProducto | product_id | Preserve the source identifier. |
+| Nombre | name | Preserve the product name. |
+| PrecioVenta | sale_price | Preserve decimal precision. |
+| TiempoFabricacionMedioDias | manufacturing_days | Preserve the value in days. |
+| CaducidadDias | shelf_life_days | Preserve the value in days. |
+
+The SQL Server story script also declares
+`TiempoTransporteMedioDias`. This field is absent from the other two
+inspected product definitions.
+
+Its meaning and provenance require clarification before use. It must
+not be treated as observed delivery history or a supervised-learning
+target merely because it exists in the schema.
+
+## Destination Mapping
+
+| Source field | Proposed application field | Mapping rule |
+|---|---|---|
+| IdDestino | destination_id | Preserve the source identifier. |
+| Direccion, Ciudad, Pais | name | Propose a readable display label while preserving the original fields in the source data. |
+| Latitud | latitude | Preserve a valid latitude when available. |
+| Longitud | longitude | Preserve a valid longitude when available. |
+| Coordenadas | Coordinate extraction | Use a source-specific conversion if separate latitude and longitude values are unavailable. |
+
+The inspected destination tables do not declare a distance-from-Mataró
+field. Do not invent a source mapping for `km_from_mataro`.
+
+## Coordinate Differences
+
+- The SQL Server scripts declare `Coordenadas` as `geography`.
+- The MySQL dump declares it as `POINT` with SRID 4326.
+- Both sources allow null values in the separate `Latitud` and
+  `Longitud` columns.
+
+Before implementing conversion, verify coordinate order, spatial
+reference and consistency with any separately supplied coordinates.
+
+Missing or conflicting coordinates must produce an explicit validation
+finding. They must not be silently replaced with fabricated values.
+
+## Mapping Example
+
+The following synthetic example defines the expected conversion of
+two order lines. It does not represent actual customer data.
+
+### Source records
+
+Assume order `100` and product `25` exist.
+
+| IdPedido | NumeroLinea | IdProducto | Cantidad |
+|---|---|---|---|
+| 100 | 1 | 25 | 20 |
+| 100 | 2 | 25 | 30 |
+
+### Expected application records
+
+This example proposes string identifiers and an integer line number.
+The final representation must be agreed in the shared contracts.
+
+| order_id | line_number | product_id | quantity |
+|---|---|---|---|
+| "100" | 1 | "25" | 20 |
+| "100" | 2 | "25" | 30 |
+
+### Reconciliation
+
+| Check | Source | Expected output |
+|---|---|---|
+| Order line count | 2 | 2 |
+| Distinct order identifiers | 1 | 1 |
+| Distinct product identifiers | 1 | 1 |
+| Total quantity | 50 | 50 |
+| Distinct order-line keys | 2 | 2 |
+
+The repeated product does not make the second line a duplicate.
+The line numbers distinguish the records.
+
+This is a manually checked mapping example. It does not demonstrate
+that an implemented importer produces the expected output.
