@@ -1,3 +1,6 @@
 {
-  "mypy-type-checker.cwd": "${workspaceFolder}/backend"
+  "mypy-type-checker.cwd": "${workspaceFolder}/backend",
+  "python.analysis.extraPaths": [
+    "./backend"
+  ]
 }

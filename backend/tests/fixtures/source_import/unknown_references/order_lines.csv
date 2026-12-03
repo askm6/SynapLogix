@@ -1,0 +1,5 @@
+IdPedido,NumeroLinea,IdProducto,Cantidad
+100,1,25,20
+999,1,25,20
+100,2,99,20
+999,2,99,20
