@@ -1,0 +1,146 @@
+"""Regression tests for source data quality checks."""
+
+from pathlib import Path
+
+import pytest
+from synaplogix.data_quality import (
+    inspect_identifiers,
+    inspect_quantities,
+    inspect_references,
+    summarize_order_lines,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "source_import"
+
+
+@pytest.mark.parametrize(
+    "case, expected_lines, expected_duplicates, expected_units",
+    [
+        ("repeated_product", 2, 0, 50),
+        ("duplicate_line", 3, 1, 70),
+    ],
+)
+def test_order_line_summary(
+    case,
+    expected_lines,
+    expected_duplicates,
+    expected_units,
+):
+    source = FIXTURES / case / "order_lines.csv"
+
+    result = summarize_order_lines(source)
+
+    assert result["order_lines"] == expected_lines
+    assert result["duplicated_line_identifiers"] == expected_duplicates
+    assert result["total_units"] == expected_units
+    assert result["distinct_orders"] == 1
+    assert result["repeated_order_product_pairs"] == 1
+
+
+def test_summary_reports_empty_dataset():
+    source = FIXTURES / "empty_dataset" / "order_lines.csv"
+
+    with pytest.raises(
+        ValueError,
+        match="^Input dataset contains no order lines$",
+    ):
+        summarize_order_lines(source)
+
+
+def test_invalid_quantities_are_reported():
+    source = FIXTURES / "invalid_quantities" / "order_lines.csv"
+
+    valid_count, findings = inspect_quantities(source)
+
+    assert valid_count == 2
+    assert [
+        (finding["record_number"], finding["reason"])
+        for finding in findings
+    ] == [
+        (3, "missing_quantity"),
+        (4, "non_integer_quantity"),
+        (5, "non_integer_quantity"),
+        (6, "quantity_out_of_range"),
+        (7, "quantity_out_of_range"),
+    ]
+
+
+def test_missing_identifiers_are_reported():
+    source = FIXTURES / "missing_identifiers" / "order_lines.csv"
+
+    findings = inspect_identifiers(source)
+
+    assert [
+        (
+            finding["record_number"],
+            finding["field"],
+            finding["reason"],
+        )
+        for finding in findings
+    ] == [
+        (2, "IdPedido", "missing_identifier"),
+        (3, "NumeroLinea", "missing_identifier"),
+        (4, "IdProducto", "missing_identifier"),
+        (5, "IdProducto", "missing_identifier"),
+    ]
+
+
+def test_valid_lines_have_no_identifier_or_quantity_findings():
+    source = FIXTURES / "repeated_product" / "order_lines.csv"
+
+    valid_count, findings = inspect_quantities(source)
+
+    assert valid_count == 2
+    assert findings == []
+    assert inspect_identifiers(source) == []
+
+
+def test_unknown_references_are_reported():
+    folder = FIXTURES / "unknown_references"
+
+    findings = inspect_references(
+        folder / "order_lines.csv",
+        folder / "orders.csv",
+        folder / "products.csv",
+    )
+
+    assert [
+        (
+            finding["record_number"],
+            finding["field"],
+            finding["value"],
+            finding["reason"],
+        )
+        for finding in findings
+    ] == [
+        (2, "IdPedido", "999", "unknown_order"),
+        (3, "IdProducto", "99", "unknown_product"),
+        (4, "IdPedido", "999", "unknown_order"),
+        (4, "IdProducto", "99", "unknown_product"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "inspect, expected_message",
+    [
+        (
+            inspect_quantities,
+            "Missing required column: Cantidad",
+        ),
+        (
+            inspect_identifiers,
+            "Missing required columns: IdProducto",
+        ),
+        (
+            summarize_order_lines,
+            "Missing required columns: IdProducto, Cantidad",
+        ),
+    ],
+)
+def test_missing_columns_are_reported(inspect, expected_message):
+    source = FIXTURES / "missing_columns" / "order_lines.csv"
+
+    with pytest.raises(ValueError) as error:
+        inspect(source)
+
+    assert str(error.value) == expected_message
