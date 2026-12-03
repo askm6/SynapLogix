@@ -1,0 +1,75 @@
+// Figura 3. Modelo entidad-relación de la base de datos BDIADelivery en SQL Server
+// (fuente Graphviz; PNG con docs/diagrams/render.mjs). Tablas, columnas, tipos y claves tal como existen en la base de datos.
+digraph er {
+  graph [fontname="Helvetica", fontsize=16, labelloc=b, rankdir=LR, pad=0.4, nodesep=0.6, ranksep=1.1,
+         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
+  node  [fontname="Helvetica", fontsize=13, shape=plain];
+  edge  [fontname="Helvetica", fontsize=12, color="#555555", penwidth=1.3, arrowhead=crow, arrowtail=tee, dir=both, arrowsize=1.1];
+
+  Provincias [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Provincias</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdProvincia INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+    </TABLE>>];
+
+  Destinos [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Destinos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdDestino INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Direccion VARCHAR(200)</TD></TR>
+      <TR><TD ALIGN="LEFT">Ciudad VARCHAR(100)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="prov">IdProvincia INT NULL (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Pais VARCHAR(50)</TD></TR>
+      <TR><TD ALIGN="LEFT">CodigoPostal VARCHAR(10) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Latitud, Longitud DECIMAL(10,7) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Coordenadas GEOGRAPHY (SRID 4326)</TD></TR>
+    </TABLE>>];
+
+  Clientes [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Clientes</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdCliente INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">CIF VARCHAR(20) NULL (UQ)</TD></TR>
+      <TR><TD ALIGN="LEFT">Telefono VARCHAR(20) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Email VARCHAR(150) NULL</TD></TR>
+    </TABLE>>];
+
+  Pedidos [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Pedidos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdPedido BIGINT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaPedido DATETIME = GETDATE()</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="cli">IdCliente INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
+    </TABLE>>];
+
+  Productos [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Productos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdProducto INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioVenta DECIMAL(10,2)</TD></TR>
+      <TR><TD ALIGN="LEFT">TiempoFabricacionMedioDias INT ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">CaducidadDias INT &gt; 0</TD></TR>
+    </TABLE>>];
+
+  LineasPedido [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>LineasPedido</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ped">IdPedido BIGINT (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumeroLinea SMALLINT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="prod">IdProducto INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Cantidad SMALLINT 1–500</TD></TR>
+    </TABLE>>];
+
+  Provincias:id -> Destinos:prov [label="1:N"];
+  Clientes:id -> Pedidos:cli [label="1:N"];
+  Destinos:id -> Pedidos:dest [label="1:N"];
+  Pedidos:id -> LineasPedido:ped [label="1:N"];
+  Productos:id -> LineasPedido:prod [label="1:N"];
+
+  { rank=same; Provincias; Clientes; }
+  { rank=same; Destinos; Productos; }
+}

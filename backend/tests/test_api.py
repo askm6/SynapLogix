@@ -95,3 +95,13 @@ def test_models_match_the_restored_schema():
             )
         )
         assert outside == 0
+
+
+@db
+def test_the_database_is_the_complete_class_database():
+    """Same rows per table as the class backup and MySQL dump (backend/scripts/verify_class_db.py checks more)."""
+    from scripts.verify_class_db import EXPECTED_ROWS
+
+    with get_engine().connect() as connection:
+        for table, expected in EXPECTED_ROWS.items():
+            assert connection.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one() == expected, table

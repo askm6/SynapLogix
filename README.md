@@ -58,7 +58,7 @@ The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with Op
 
 ### Backend and database
 
-The backend uses the class database **`BDIADelivery` on SQL Server 2022**, run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
+The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
 
 The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table) and the interactive documentation at `/docs`. Schema changes go through Alembic migrations (`backend/migrations`).
 
@@ -87,12 +87,16 @@ backend/
   migrations/            Alembic: 0001_class_baseline is the schema of the class script
   scripts/
     restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak and stamps the baseline
+    verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump
 database/
   README.md              tables of BDIADelivery, backups and schema changes
   backups/               class backup (.bak), never committed
+  class/                 the class SQL Server script (schema reference)
 data/
   destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047): all of mainland Spain
-docs/                    project documentation (planned)
+docs/
+  requirements.md, decisions.md, data/schema-mapping.md
+  diagrams/              figures 2 (architecture) and 3 (entity-relationship), .dot sources, SVG and PNG
 frontend/
   src/                   screens, map and simulator, service layer (HTTP and mock), types and texts
   e2e/                   Playwright acceptance tests (scenarios E1 and E5)
@@ -126,6 +130,7 @@ cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong pa
 cp <path>/BDIADelivery_SQLServer.bak database/backups/
 docker compose up -d db              # SQL Server 2022 on port 1433
 python backend/scripts/restore_class_db.py   # restores BDIADelivery and stamps the Alembic baseline
+python backend/scripts/verify_class_db.py    # checks that it is the complete and correct class database
 cd backend
 uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
 ```

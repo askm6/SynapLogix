@@ -1,0 +1,49 @@
+// Figura 2. Arquitectura del sistema SynapLogix (fuente Graphviz; PNG con docs/diagrams/render.mjs).
+digraph arquitectura {
+  graph [fontname="Helvetica", fontsize=16, labelloc=b, label="Figura 2. Arquitectura del sistema SynapLogix",
+         pad=0.4, nodesep=0.45, ranksep=0.55, newrank=true, bgcolor="white"];
+  node  [fontname="Helvetica", fontsize=14, shape=box, style="rounded", color="#333333", penwidth=1.3, margin="0.2,0.1"];
+  edge  [fontname="Helvetica", fontsize=11, color="#555555", arrowsize=0.8, penwidth=1.2];
+
+  subgraph cluster_presentacion {
+    label="Capa de presentación"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
+    web [label="Interfaz web\nReact + TypeScript + Vite · Leaflet + MapLibre (OpenFreeMap)\nInicio · Datos · Flota · Optimización · Resultados · Mapa · Comparar"];
+  }
+
+  subgraph cluster_logica {
+    label="Capa de lógica (Python)"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
+    api [label="API REST · FastAPI + Pydantic\n/products /destinations /orders /scenarios /fleet /optimize /results /health"];
+    acceso [label="Acceso a datos\nSQLAlchemy + pyodbc · migraciones con Alembic"];
+
+    subgraph cluster_nucleo {
+      label="Núcleo de cálculo"; color="#999999"; style="rounded,dashed"; penwidth=1.2;
+      datos [label="Módulo de datos\n(importación, validación,\nescenarios sintéticos)"];
+      fechas [label="Módulo de fechas\n(disponibilidad\ny caducidad)"];
+      distancias [label="Servicio de distancias\n(Haversine × 1,25;\nOSRM cuando esté disponible)"];
+      optimizador [label="Optimizador\nClarke-Wright · OR-Tools\n· metaheurística · validador", style="rounded,filled", fillcolor="#E8F4FF", color="#3AA7FF", penwidth=2.4];
+      indicadores [label="Módulo de indicadores\n(KPIs y exportación CSV)"];
+    }
+  }
+
+  subgraph cluster_datos {
+    label="Capa de datos y servicios"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
+    sqlserver [shape=cylinder, label="SQL Server 2022 en Docker · BDIADelivery\nClientes · Provincias · Destinos · Productos · Pedidos · LineasPedido", margin="0.25,0.12"];
+    osrm [label="OSRM · rutas por carretera\nmapa OSM de España peninsular", style="rounded,filled", fillcolor="#F2F2F2"];
+  }
+
+  web -> api [label="  REST / JSON"];
+  api -> datos;
+  api -> optimizador;
+  api -> acceso;
+  datos -> fechas;
+  fechas -> optimizador;
+  distancias -> optimizador;
+  optimizador -> indicadores;
+  datos -> acceso;
+  indicadores -> acceso;
+  acceso -> sqlserver [label="  ODBC (TDS, puerto 1433)"];
+  distancias -> osrm [label="  km y minutos"];
+  web -> osrm [label="  trazado de rutas", style=dashed];
+
+  { rank=same; sqlserver; osrm; }
+}

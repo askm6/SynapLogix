@@ -1,30 +1,65 @@
 # Database
 
-SynapLogix uses the class database **BDIADelivery** on SQL Server 2022, run locally with Docker.
+SynapLogix uses the class database **BDIADelivery** on **SQL Server 2022**, run locally with Docker Compose. It replaces the PostgreSQL database planned in the P1 report (decision DEC-10 in [docs/decisions.md](../docs/decisions.md)).
 
-| Table | Key | Content |
-|-------|-----|---------|
-| `Clientes` | `IdCliente` | Customers: name, tax ID (CIF), phone, email |
-| `Provincias` | `IdProvincia` | Spanish provinces |
-| `Destinos` | `IdDestino` | Delivery addresses with province, latitude, longitude and a `geography` point |
-| `Productos` | `IdProducto` | Products: sale price, average manufacturing days, shelf-life days |
-| `Pedidos` | `IdPedido` | Orders: date, customer, destination |
-| `LineasPedido` | `IdPedido`, `NumeroLinea` | Order lines: product and quantity (1 to 500) |
+![Entity-relationship model of BDIADelivery](../docs/diagrams/fig3-entidad-relacion.png)
 
-The mapping of these tables to the application model is in [docs/data/schema-mapping.md](../docs/data/schema-mapping.md).
+## Tables
 
-## Backups
+| Table | Rows | Key | Content |
+|-------|-----:|-----|---------|
+| `Provincias` | 47 | `IdProvincia` | The 47 provinces of mainland Spain |
+| `Clientes` | 500 | `IdCliente` | Customers: name, tax ID (`CIF`, unique), phone, email |
+| `Destinos` | 1,500 | `IdDestino` | Delivery addresses: street, city, province, country, postcode, `Latitud`/`Longitud` and a `geography` point (SRID 4326); 31 or 32 per province |
+| `Productos` | 10,000 | `IdProducto` | Products: sale price, average manufacturing days (≥ 0) and shelf-life days (> 0) |
+| `Pedidos` | 133 | `IdPedido` | Orders: date, customer and destination |
+| `LineasPedido` | 17,689 | `IdPedido`, `NumeroLinea` | Order lines: product and quantity (1 to 500); 133 lines per order, 819,617 units in total |
 
-Put the class backup in `database/backups/` (it is not committed):
+Foreign keys: `Destinos.IdProvincia → Provincias`, `Pedidos.IdCliente → Clientes`, `Pedidos.IdDestino → Destinos`, `LineasPedido.IdPedido → Pedidos`, `LineasPedido.IdProducto → Productos`. The same product can appear on several lines of an order (1,130 order/product pairs do): lines are identified by `NumeroLinea`, never by the product.
 
-```
-database/backups/BDIADelivery_SQLServer.bak
-```
+The database keeps the collation of the class backup, `Modern_Spanish_CI_AS`. The mapping of these tables to the API contract of the frontend is in [docs/data/schema-mapping.md](../docs/data/schema-mapping.md).
 
-The container mounts that folder read-only at `/var/opt/mssql/backup`. `backend/scripts/restore_class_db.py` restores it as `BDIADelivery` and marks the Alembic baseline as applied.
+## Sources and verification
 
-The class SQL script creates random data on every run (`NEWID()`), so the team restores the same `.bak` to work with identical data.
+The class supplied the database in three forms. All three agree:
+
+| Source | What it is | Use in SynapLogix |
+|--------|-----------|-------------------|
+| `BDIADelivery_SQLServer.bak` | SQL Server backup with schema and data | **The team database**: restored as is |
+| `BDIADelivery_MySQL.sql` | MySQL dump of the same database | Cross-check: every one of its rows is identical to the restored backup |
+| `Scripts/SQLServer.txt`, `Scripts/MySQLWorkbench.txt` | Scripts that create the schema and fill it with random data | Schema reference ([class/BDIADelivery_SQLServer.sql](class/BDIADelivery_SQLServer.sql)); the MySQL script defines the same tables with MySQL types (`POINT SRID 4326`, `CURRENT_TIMESTAMP`) |
+
+Running the scripts does **not** reproduce the class data: they generate new random values (`NEWID()`) on every run, and with different volumes (5,000 orders of 200 lines). The backup is the shared, fixed copy, so the whole team restores it.
+
+`backend/scripts/verify_class_db.py` checks that a database is the complete and correct class database:
+
+- rows per table (table above);
+- schema: 6 primary keys, 1 unique key, 5 foreign keys and 3 checks, all enabled and trusted;
+- no orphan rows; every `Coordenadas` point equals `Latitud`/`Longitud` with SRID 4326; every destination inside mainland Spain;
+- `DBCC CHECKDB` with no errors;
+- with `--mysql-dump`, every row compared with the MySQL dump, value by value.
+
+Result on 2026-12-03: all checks pass, and the 29,869 rows are identical in the backup and in the dump.
+
+## Getting started
+
+1. Copy `.env.example` to `.env` at the repository root and set `MSSQL_SA_PASSWORD` (at least 8 characters with upper case, lower case, digits and symbols).
+2. Put the class backup in `database/backups/` (it is not committed):
+
+   ```
+   database/backups/BDIADelivery_SQLServer.bak
+   ```
+
+3. Start SQL Server and restore the backup:
+
+   ```bash
+   docker compose up -d db
+   python backend/scripts/restore_class_db.py      # --replace overwrites an existing BDIADelivery
+   python backend/scripts/verify_class_db.py       # optional: --mysql-dump <path>/BDIADelivery_MySQL.sql
+   ```
+
+The container mounts `database/backups/` read-only at `/var/opt/mssql/backup`; the data lives in the `mssql-data` volume, so it survives restarts (`docker compose down -v` deletes it). The backend connects with the **ODBC Driver 18 (or 17) for SQL Server**.
 
 ## Schema changes
 
-Changes to the schema go through Alembic migrations in `backend/migrations/`. The first revision, `0001_class_baseline`, is the schema of the class script: on a database restored from the `.bak` it is only stamped as applied; on an empty database `alembic upgrade head` creates the six tables.
+Schema changes go through Alembic migrations in `backend/migrations/`. The first revision, `0001_class_baseline`, is the schema of the class script: on a database restored from the backup it is only stamped as applied (the restore script does it); on an empty database `alembic upgrade head` creates the six tables. The tables the application still needs (scenarios, fleet configurations, runs, routes and stops) will be added as new migrations, without changing the class tables.
