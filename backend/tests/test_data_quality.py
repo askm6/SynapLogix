@@ -6,6 +6,7 @@ import pytest
 from synaplogix.data_quality import (
     inspect_coordinates,
     inspect_identifiers,
+    inspect_product_times,
     inspect_quantities,
     inspect_references,
     summarize_order_lines,
@@ -223,3 +224,72 @@ def test_both_coordinate_errors_are_reported():
         ("longitude", "non_numeric_coordinate"),
     ]
     assert {finding["record_number"] for finding in findings} == {1}
+
+
+@pytest.mark.parametrize(
+    "field, value, expected_reason",
+    [
+        ("TiempoFabricacionMedioDias", "", "missing_days"),
+        ("CaducidadDias", "   ", "missing_days"),
+        ("TiempoFabricacionMedioDias", "abc", "non_integer_days"),
+        ("CaducidadDias", "2.5", "non_integer_days"),
+        ("TiempoFabricacionMedioDias", "-1", "days_below_minimum"),
+        ("CaducidadDias", "0", "days_below_minimum"),
+        ("CaducidadDias", "-1", "days_below_minimum"),
+    ],
+)
+def test_invalid_product_times_are_reported(
+    tmp_path,
+    field,
+    value,
+    expected_reason,
+):
+    row = {
+        "IdProducto": "25",
+        "TiempoFabricacionMedioDias": "0",
+        "CaducidadDias": "1",
+    }
+    row[field] = value
+    source = tmp_path / "products.csv"
+    source.write_text(
+        "IdProducto,TiempoFabricacionMedioDias,CaducidadDias\n"
+        f"{row['IdProducto']},{row['TiempoFabricacionMedioDias']},"
+        f"{row['CaducidadDias']}\n",
+        encoding="utf-8",
+    )
+    original = source.read_bytes()
+
+    findings = inspect_product_times(source)
+
+    assert findings == [{
+        "record_number": 1,
+        "product_id": "25",
+        "field": field,
+        "value": value,
+        "reason": expected_reason,
+    }]
+    assert source.read_bytes() == original
+
+
+def test_minimum_valid_product_times_are_accepted(tmp_path):
+    source = tmp_path / "products.csv"
+    source.write_text(
+        "IdProducto,TiempoFabricacionMedioDias,CaducidadDias\n"
+        "25,0,1\n",
+        encoding="utf-8",
+    )
+
+    assert inspect_product_times(source) == []
+
+
+def test_product_times_require_expected_columns(tmp_path):
+    source = tmp_path / "products.csv"
+    source.write_text("IdProducto\n25\n", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        inspect_product_times(source)
+
+    assert str(error.value) == (
+        "Missing required columns: "
+        "TiempoFabricacionMedioDias, CaducidadDias"
+    )

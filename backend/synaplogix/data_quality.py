@@ -211,3 +211,55 @@ def inspect_coordinates(destinations):
             })
 
     return findings
+
+
+def inspect_product_times(source):
+    """Report invalid manufacturing and shelf-life values in days."""
+    required_fields = (
+        "IdProducto",
+        "TiempoFabricacionMedioDias",
+        "CaducidadDias",
+    )
+    findings = []
+
+    with source.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        columns = reader.fieldnames or []
+        missing = [
+            field for field in required_fields if field not in columns
+        ]
+
+        if missing:
+            raise ValueError(
+                f"Missing required columns: {', '.join(missing)}"
+            )
+
+        for record_number, row in enumerate(reader, start=1):
+            for field, minimum in (
+                ("TiempoFabricacionMedioDias", 0),
+                ("CaducidadDias", 1),
+            ):
+                raw_value = row.get(field)
+                value = (raw_value or "").strip()
+
+                if not value:
+                    reason = "missing_days"
+                else:
+                    try:
+                        days = int(value)
+                    except ValueError:
+                        reason = "non_integer_days"
+                    else:
+                        if days >= minimum:
+                            continue
+                        reason = "days_below_minimum"
+
+                findings.append({
+                    "record_number": record_number,
+                    "product_id": row.get("IdProducto"),
+                    "field": field,
+                    "value": raw_value,
+                    "reason": reason,
+                })
+
+    return findings
