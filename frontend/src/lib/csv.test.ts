@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runDetailSchema } from '@/services/api/schemas';
 import fixture from './__fixtures__/run-detail.json';
-import { routesCsv } from './csv';
+import { kpisCsv, routesCsv } from './csv';
 
 const detail = runDetailSchema.parse(fixture);
 
@@ -54,5 +54,36 @@ describe('route CSV export', () => {
         .filter((row) => row.route_id === 'RUN0004-R002')
         .map((row) => row.stop_order),
     ).toEqual(['1', '2', '3']);
+  });
+});
+
+describe('CSV result messages', () => {
+  it.each([
+    'approximate_distances',
+    'fallback_reference',
+    undefined,
+  ])('preserves the result message: %s', (message) => {
+    const result = runDetailSchema.parse({
+      ...detail,
+      message,
+    });
+    const expected = message ?? '';
+
+    const [header, ...rows] = routesCsv(result, [])
+      .trimEnd()
+      .split('\r\n');
+
+    const column = header.split(';').indexOf('result_message');
+
+    expect(column).toBeGreaterThanOrEqual(0);
+    expect(rows).toHaveLength(detail.stops.length);
+
+    for (const row of rows) {
+      expect(row.split(';')[column]).toBe(expected);
+    }
+
+    expect(kpisCsv(result)).toContain(
+      `result_message;${expected}\r\n`,
+    );
   });
 });

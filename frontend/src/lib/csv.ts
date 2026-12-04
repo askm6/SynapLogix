@@ -34,7 +34,9 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
     'destination_name',
     'estimated_arrival',
     'expiry_margin_h',
+    'result_message',
   ];
+
   // Same order as the interface: by truck, then by stop.
   const ordered = [...detail.stops].sort(
     (a, b) =>
@@ -59,6 +61,7 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
       names.get(s.destination_id) ?? '',
       s.estimated_arrival,
       s.expiry_margin_h,
+      detail.message ?? '',
     ];
   });
   return toCsv([header, ...rows]);
@@ -71,6 +74,7 @@ export function kpisCsv(detail: RunDetail): string {
     ['run_id', run.run_id],
     ['scenario', detail.scenario_name],
     ['algorithm', run.algorithm],
+    ['result_message', detail.message ?? ''],
     ['capacity_units', fleet.capacity_units],
     ['speed_kmh', fleet.speed_kmh],
     ['cost_per_km', fleet.cost_per_km],
