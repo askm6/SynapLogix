@@ -1,7 +1,8 @@
-# SynapLogix local development services.
+# SynapLogix services: SQL Server and the API.
 #
-#   docker compose up -d db                      start SQL Server 2022 (class database BDIADelivery)
-#   python backend/scripts/restore_class_db.py   restore database/backups/BDIADelivery_SQLServer.bak
+#   docker compose up -d --build                 start SQL Server 2022 and the API (http://localhost:8000/docs)
+#   python backend/scripts/restore_class_db.py   first time only: restore database/backups/BDIADelivery_SQLServer.bak
+#   docker compose up -d db                      only the database, to run the API with uvicorn on the host
 #
 # Settings come from the .env file next to this one (copy .env.example). Data lives in the
 # "mssql-data" volume, so it survives restarts; `docker compose down -v` deletes it.
@@ -29,6 +30,29 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: synaplogix-api
+    container_name: synaplogix-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database is the "db" service on its own port 1433, whatever port
+      # the host publishes (MSSQL_PORT).
+      DB_HOST: db
+      MSSQL_PORT: "1433"
+      DB_NAME: ${DB_NAME:-BDIADelivery}
+      DB_USER: ${DB_USER:-sa}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (copy .env.example)}
+      DB_ODBC_DRIVER: ODBC Driver 18 for SQL Server
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:5174}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    restart: unless-stopped
 
 volumes:
   mssql-data:

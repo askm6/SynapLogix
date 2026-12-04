@@ -83,19 +83,19 @@ Result on 2026-12-04: all checks pass. The only difference from the scripts is t
    database/backups/BDIADelivery_SQLServer.bak
    ```
 
-3. Start SQL Server and restore the backup:
+3. Start SQL Server (and the API) and restore the backup:
 
    ```bash
-   docker compose up -d db
+   docker compose up -d --build                    # or: docker compose up -d db (only SQL Server)
    python backend/scripts/restore_class_db.py      # --replace overwrites an existing BDIADelivery
    python backend/scripts/verify_class_db.py       # optional: --mysql-dump <path>/BDIADelivery_MySQL.sql
    ```
 
-The container mounts `database/backups/` read-only at `/var/opt/mssql/backup`; the data lives in the `mssql-data` volume, so it survives restarts (`docker compose down -v` deletes it). The backend connects with the **ODBC Driver 18 (or 17) for SQL Server**.
+The container mounts `database/backups/` read-only at `/var/opt/mssql/backup`; the data lives in the `mssql-data` volume, so it survives restarts (`docker compose down -v` deletes it). The backend connects with the **ODBC Driver 18 (or 17) for SQL Server**, which the API image includes. The restore script restores the backup with `sqlcmd` inside the SQL Server container; running it again on an existing database restores nothing and only applies pending migrations (`--replace` restores it again).
 
 ## Schema changes
 
-Schema changes go through Alembic migrations in `backend/migrations/`. The first revision, `0001_class_baseline`, is the schema of the class script: on a database restored from the backup it is only stamped as applied; on an empty database `alembic upgrade head` creates the six tables. The restore script stamps `0001` and then runs `alembic upgrade head`, which applies the application migrations:
+Schema changes go through Alembic migrations in `backend/migrations/`. The first revision, `0001_class_baseline`, is the schema of the class script: on a database restored from the backup it is only stamped as applied; on an empty database `alembic upgrade head` creates the six tables. The restore script stamps `0001` after a restore and then runs `alembic upgrade head`, which applies the application migrations. The API container does the same each time it starts (`backend/scripts/start_api.py`): a database that has the class tables but no migration record is stamped `0001`, then upgraded, so a database restored with `sqlcmd` alone is completed there too:
 
 | Revision | Change |
 |----------|--------|

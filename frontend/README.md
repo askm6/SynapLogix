@@ -213,7 +213,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 
 ## Pending
 
-- **Docker.** A `Dockerfile` for the frontend and its service in `docker-compose.yml` (section 5.8), once the backend is containerized.
+- **Docker.** A `Dockerfile` for the frontend and its service in `docker-compose.yml` (section 5.8). The backend is already containerized (`backend/Dockerfile`, service `api`), so the interface only needs to be built with `VITE_USE_MOCKS=false` and `VITE_API_URL` pointing at it.
 - **Bundle size in mock mode.** The S1 fixtures (about 300 KB) are part of the main bundle. With the real backend they could be loaded only when `VITE_USE_MOCKS=true`.
 
 ## Creators

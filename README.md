@@ -38,7 +38,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Calculation core (Python) | Done and covered by unit tests |
 | Web interface (React) | Done, running on mock data until the API exists |
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
-| REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalog and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it |
+| REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalog and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it. Runs in Docker next to SQL Server (`docker compose up`) or with uvicorn on the host |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
 | OSRM | Not started: distances are Haversine × 1.25 |
 
@@ -127,6 +127,8 @@ backend/
   migrations/            Alembic: 0001_class_baseline is the schema of the class script, 0002 ConfiguracionesFlota, 0003 the run tables, 0004 the scenarios, 0005 the imports, 0006 the scenario sequences
   scripts/
     restore_class_db.py  restores database/backups/BDIADelivery_SQLServer.bak, stamps the baseline and applies the migrations
+    start_api.py         what the Docker image runs: applies the migrations, then starts uvicorn
+  Dockerfile             image of the API (Python 3.14, ODBC Driver 18 for SQL Server)
     verify_class_db.py   checks rows, constraints, integrity and, optionally, every row against the MySQL dump
 database/
   README.md              tables of BDIADelivery, backups and schema changes
@@ -143,7 +145,7 @@ frontend/
   scripts/               build_mock_fixtures.py: mock data generated with backend/synaplogix
 ```
 
-The calculation core currently lives in `backend/synaplogix`. When the REST API is integrated, it will move to `backend/app/core` and `backend/app/optim`.
+The calculation core lives in `backend/synaplogix`, and the API uses it as it is: `backend/app/optim` adds the background runs and the OR-Tools model on top of it.
 
 ## Getting started
 
@@ -164,19 +166,27 @@ python benchmark.py                  # scenarios S1-S3 and scalability (about 4 
 
 ### Database and API
 
-You need Docker Desktop and the **ODBC Driver 18 (or 17) for SQL Server**, and the class backup `BDIADelivery_SQLServer.bak`.
+You need Docker Desktop and the class backup `BDIADelivery_SQLServer.bak`. Everything can run in Docker:
 
 ```bash
 cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong password
 cp <path>/BDIADelivery_SQLServer.bak database/backups/
-docker compose up -d db              # SQL Server 2022 on port 1433
-python backend/scripts/restore_class_db.py   # restores BDIADelivery, stamps the baseline, applies the migrations
-python backend/scripts/verify_class_db.py    # checks that it is the complete and correct class database
+docker compose up -d --build         # SQL Server 2022 on port 1433 and the API on API_PORT (8000)
+python backend/scripts/restore_class_db.py   # first time only: restores BDIADelivery and applies the migrations
+python backend/scripts/verify_class_db.py    # optional: checks that it is the complete and correct class database
+```
+
+The API answers at `http://localhost:8000` (its address opens `/docs`; `/health` reports the database). The image (`backend/Dockerfile`: Python 3.14 and Microsoft's ODBC Driver 18 for SQL Server) applies the migrations each time it starts, and runs one uvicorn process, because the optimization runs are queued in it. Until the class database is restored, it starts anyway and every endpoint answers `503`; once restored, no restart is needed. If the restore script cannot apply the migrations on your machine (they need the ODBC driver on the host), `docker compose restart api` applies them. `docker compose logs -f api` shows the API's log, and `docker compose exec api python -m pytest -q -p no:cacheprovider` runs the backend tests inside the container.
+
+To work on the API itself, run it on the host instead, with auto-reload; this needs the **ODBC Driver 18 (or 17) for SQL Server** on your machine:
+
+```bash
+docker compose up -d db              # only SQL Server
 cd backend
 uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
 ```
 
-If port 8000 is taken on your machine, start the API with `--port 8001` and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Tests marked as database tests are skipped when SQL Server is not running. With the API running, `frontend/src/services/api/live.test.ts` checks it against the interface's own client (every endpoint and flow, each response validated with the interface's schemas): `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` from `frontend/` (it leaves the database as it was). On Windows, `127.0.0.1` avoids a short delay that `localhost` adds to every new connection from scripts, because uvicorn listens on IPv4 only.
+If port 8000 is taken on your machine, set `API_PORT=8001` in `.env` for the container, or start uvicorn with `--port 8001`, and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Tests marked as database tests are skipped when SQL Server is not running. With the API running, `frontend/src/services/api/live.test.ts` checks it against the interface's own client (every endpoint and flow, each response validated with the interface's schemas): `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` from `frontend/` (it leaves the database as it was). On Windows, `127.0.0.1` avoids a short delay that `localhost` adds to every new connection from scripts, because uvicorn listens on IPv4 only.
 
 ### Web interface
 
