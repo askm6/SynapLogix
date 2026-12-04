@@ -17,6 +17,12 @@ import type {
 } from './entities';
 
 /** GET /scenarios: the scenario plus summary counts. */
+/** GET /orders: an order with its number of lines and units, added up by the server. */
+export interface OrderSummary extends Order {
+  n_lines: number;
+  units: number;
+}
+
 export interface ScenarioSummary extends Scenario {
   n_orders: number;
   n_lines: number;

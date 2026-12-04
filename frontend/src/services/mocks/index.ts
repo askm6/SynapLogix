@@ -260,7 +260,18 @@ export const mockApi: Api = {
     },
   },
   orders: {
-    list: (scenarioId) => delay(clone(dataOf(scenarioId).orders)),
+    list: (scenarioId) => {
+      // Lines and units of each order, as the server adds them up.
+      const { orders, order_lines } = dataOf(scenarioId);
+      const totals = new Map<string, { n_lines: number; units: number }>();
+      for (const line of order_lines) {
+        const total = totals.get(line.order_id) ?? { n_lines: 0, units: 0 };
+        total.n_lines += 1;
+        total.units += line.quantity;
+        totals.set(line.order_id, total);
+      }
+      return delay(orders.map((o) => ({ ...o, ...(totals.get(o.order_id) ?? { n_lines: 0, units: 0 }) })));
+    },
     lines: (scenarioId) => delay(clone(dataOf(scenarioId).order_lines)),
     import: (request) => {
       const scenario: Scenario = {
@@ -302,6 +313,8 @@ export const mockApi: Api = {
     remove: (scenarioId) => {
       state.generated = state.generated.filter((s) => s.scenario.scenario_id !== scenarioId);
       state.imported = state.imported.filter((s) => s.scenario.scenario_id !== scenarioId);
+      // Its runs go with it, as in the database (ON DELETE CASCADE).
+      state.runs = state.runs.filter((r) => r.run.scenario_id !== scenarioId);
       scenarioData.delete(scenarioId);
       save();
       return delay(undefined);

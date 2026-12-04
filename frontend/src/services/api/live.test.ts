@@ -63,6 +63,11 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
     expect(lines.reduce((sum, l) => sum + l.quantity, 0)).toBe(bdia!.total_units);
     const orderIds = new Set(orders.map((o) => o.order_id));
     expect(lines.every((l) => orderIds.has(l.order_id) && (l.line_number ?? 0) > 0)).toBe(true);
+    // Each order's totals, added up by the server, match its lines.
+    for (const order of orders) {
+      const own = lines.filter((l) => l.order_id === order.order_id);
+      expect([order.n_lines, order.units]).toEqual([own.length, own.reduce((sum, l) => sum + l.quantity, 0)]);
+    }
   });
 
   it('serves the fleet: the current one is the newest saved', async () => {

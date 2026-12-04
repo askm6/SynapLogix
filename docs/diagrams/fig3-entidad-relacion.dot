@@ -2,7 +2,7 @@
 // (fuente Graphviz; PNG con docs/diagrams/render.mjs). Tablas, columnas, tipos y claves tal como existen en la base de datos.
 digraph er {
   graph [fontname="Helvetica", fontsize=16, labelloc=b, rankdir=LR, pad=0.4, nodesep=0.6, ranksep=1.1,
-         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (azul: tablas de clase; azul intenso: tablas de la aplicación, las tablas importadas amplían el catálogo de clase sin modificarlo; PK = clave primaria, FK = clave ajena, UQ = única)", bgcolor="white"];
+         label="Figura 3. Modelo entidad-relación de BDIADelivery en SQL Server (azul: tablas de clase; azul intenso: tablas de la aplicación, las tablas importadas amplían el catálogo de clase sin modificarlo; PK = clave primaria, FK = clave ajena, UQ = única, IX = índice)", bgcolor="white"];
   node  [fontname="Helvetica", fontsize=13, shape=plain];
   edge  [fontname="Helvetica", fontsize=12, color="#555555", penwidth=1.3, arrowhead=crow, arrowtail=tee, dir=both, arrowsize=1.1];
 
@@ -72,7 +72,7 @@ digraph er {
       <TR><TD ALIGN="LEFT">VelocidadKmh DECIMAL(7,2) &gt; 0</TD></TR>
       <TR><TD ALIGN="LEFT">ConsumoLitros100Km DECIMAL(5,2) 0–100</TD></TR>
       <TR><TD ALIGN="LEFT">HorasMaxConduccion DECIMAL(5,2) NULL &gt; 0</TD></TR>
-      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME = GETDATE()</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME (hora de Mataró)</TD></TR>
     </TABLE>>];
 
   PreciosCombustible [label=<
@@ -114,6 +114,7 @@ digraph er {
       <TR><TD ALIGN="LEFT">Tipo, Origen VARCHAR(10)</TD></TR>
       <TR><TD ALIGN="LEFT">Semilla, NumPedidos INT NULL</TD></TR>
       <TR><TD ALIGN="LEFT">MediaLineas, MaxUnidades INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">NumLineas INT, TotalUnidades BIGINT NULL</TD></TR>
       <TR><TD ALIGN="LEFT">FechaCreacion DATETIME2(0)</TD></TR>
     </TABLE>>];
 
@@ -140,7 +141,7 @@ digraph er {
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
       <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Ejecuciones</B></FONT></TD></TR>
       <TR><TD ALIGN="LEFT" PORT="id">IdEjecucion INT IDENTITY (PK)</TD></TR>
-      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (FK, IX con Estado)</TD></TR>
       <TR><TD ALIGN="LEFT" PORT="flota">IdFlota INT (FK)</TD></TR>
       <TR><TD ALIGN="LEFT">Algoritmo, Estado, Mensaje VARCHAR</TD></TR>
       <TR><TD ALIGN="LEFT">LimiteTiempoS INT · Progreso 0–1</TD></TR>

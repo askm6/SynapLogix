@@ -46,6 +46,14 @@ class Order(BaseModel):
     destination_id: str
 
 
+class OrderSummary(Order):
+    """An order as GET /orders lists it, with its number of lines and units added up by the database (the
+    lines themselves are at GET /orders/lines)."""
+
+    n_lines: int = Field(ge=0)
+    units: int = Field(ge=0)
+
+
 class OrderLine(BaseModel):
     order_id: str
     line_number: int = Field(gt=0, description="Identifies the line within its order; a product may repeat")

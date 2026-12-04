@@ -11,9 +11,9 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any, cast
+from typing import Any, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -38,11 +38,10 @@ from app.api.schemas import (
 from app.core.clock import now_mataro
 from app.db import scenarios
 from app.db.models import ConfiguracionFlota, Ejecucion, Escenario, Ruta
-from app.db.session import get_session
+from app.db.session import SessionDep
 from app.optim import runs
 
 router = APIRouter(tags=["optimization"])
-SessionDep = Annotated[Session, Depends(get_session)]
 NOT_FOUND: dict[int | str, dict[str, Any]] = {
     404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario, fleet or run"}
 }

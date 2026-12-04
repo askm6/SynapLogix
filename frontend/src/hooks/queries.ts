@@ -8,6 +8,7 @@ import type {
   OrdersImportRequest,
   OptimizeRequest,
   Product,
+  Run,
 } from '@/types/api';
 
 export const keys = {
@@ -15,7 +16,6 @@ export const keys = {
   destinations: ['destinations'] as const,
   scenarios: ['scenarios'] as const,
   orders: (id: string) => ['orders', id] as const,
-  lines: (id: string) => ['orders', id, 'lines'] as const,
   fleets: ['fleet'] as const,
   currentFleet: ['fleet', 'current'] as const,
   runs: ['results'] as const,
@@ -35,12 +35,6 @@ export const useOrders = (scenarioId: string | null) =>
   useQuery({
     queryKey: keys.orders(scenarioId ?? ''),
     queryFn: () => api.orders.list(scenarioId!),
-    enabled: !!scenarioId,
-  });
-export const useOrderLines = (scenarioId: string | null) =>
-  useQuery({
-    queryKey: keys.lines(scenarioId ?? ''),
-    queryFn: () => api.orders.lines(scenarioId!),
     enabled: !!scenarioId,
   });
 export const useFleets = () => useQuery({ queryKey: keys.fleets, queryFn: api.fleet.list });
@@ -72,11 +66,24 @@ export function useGenerateScenario() {
   });
 }
 
+/** Deleting a scenario deletes its orders and its runs: the run list and Compare are refreshed too. */
 export function useRemoveScenario() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.scenarios.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.scenarios }),
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: keys.orders(id) });
+      qc.removeQueries({
+        queryKey: keys.runs,
+        predicate: (query) => (query.state.data as { run?: { scenario_id?: string } } | undefined)?.run?.scenario_id === id,
+      });
+      // Out of the cached list at once too: a screen opened before the list is read again must not ask for them.
+      qc.setQueryData<Run[]>(keys.runs, (runs) => runs?.filter((r) => r.scenario_id !== id));
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: keys.scenarios }),
+        qc.invalidateQueries({ queryKey: keys.runs, exact: true }),
+      ]);
+    },
   });
 }
 
@@ -120,6 +127,11 @@ export function useRemoveRun() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.results.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.runs }),
+    onSuccess: (_, id) => {
+      // A finished run is cached for good (useRun): forget the deleted one, then refresh the list.
+      qc.removeQueries({ queryKey: keys.run(id), exact: true });
+      qc.setQueryData<Run[]>(keys.runs, (runs) => runs?.filter((r) => r.run_id !== id));
+      return qc.invalidateQueries({ queryKey: keys.runs, exact: true });
+    },
   });
 }

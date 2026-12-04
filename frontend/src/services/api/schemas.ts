@@ -120,7 +120,11 @@ export const runDetailSchema = z.object({
 
 export const productsSchema = z.array(productSchema);
 export const destinationsSchema = z.array(destinationSchema);
-export const ordersSchema = z.array(orderSchema);
+export const orderSummarySchema = orderSchema.extend({
+  n_lines: z.number().int().nonnegative(),
+  units: z.number().int().nonnegative(),
+});
+export const ordersSchema = z.array(orderSummarySchema);
 export const orderLinesSchema = z.array(orderLineSchema);
 export const scenarioSummariesSchema = z.array(scenarioSummarySchema);
 export const fleetsSchema = z.array(fleetConfigSchema);
