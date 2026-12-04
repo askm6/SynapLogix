@@ -8,6 +8,7 @@ import { useLocation } from 'react-router';
 import { Fuel } from 'lucide-react';
 import { Badge, Card, Notice, Spinner, cx } from '@/components/ui';
 import { useFuelPrices } from '@/hooks/queries';
+import { USE_MOCKS } from '@/services';
 import { useI18n } from '@/i18n';
 import { fuelName, STATUS_TONE } from './fuel';
 
@@ -19,7 +20,8 @@ export function FuelPricesCard({ className }: { className?: string }) {
 
   // The header's fuel pill links here (/#combustible).
   useEffect(() => {
-    if (hash === '#combustible' && fuel.data) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (hash === '#combustible' && fuel.data)
+      ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [hash, fuel.data]);
 
   const data = fuel.data;
@@ -78,7 +80,8 @@ export function FuelPricesCard({ className }: { className?: string }) {
               {[
                 data.published_at && t('fuel.published', { time: f.dateTime(data.published_at) }),
                 data.stations > 0 && t('fuel.stations', { n: f.int(data.stations) }),
-                t('fuel.source', { source: data.source }),
+                // Demo mode reads no ministry: name the source in the interface's language.
+                t('fuel.source', { source: USE_MOCKS ? t('fuel.demoSource') : data.source }),
               ]
                 .filter(Boolean)
                 .join(' · ')}

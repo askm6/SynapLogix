@@ -7,6 +7,7 @@ import { Sparkles } from 'lucide-react';
 import { Button, Card, Field, Input, Notice } from '@/components/ui';
 import { useGenerateScenario } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
+import type { MessageKey } from '@/i18n/es';
 import { useUi } from '@/app/store';
 
 const schema = z.object({
@@ -18,10 +19,11 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const PRESETS: Values[] = [
-  { name: 'S1 Pequeño', n_orders: 50, mean_lines: 100, max_units: 500, seed: 101 },
-  { name: 'S2 Mediano', n_orders: 200, mean_lines: 100, max_units: 500, seed: 102 },
-  { name: 'S3 Enunciado', n_orders: 500, mean_lines: 100, max_units: 500, seed: 103 },
+// Named in the interface's language, as the report names them ("S1 Pequeño" in Spanish, "S1 Small" in English).
+const PRESETS: (Omit<Values, 'name'> & { name: MessageKey })[] = [
+  { name: 'gen.preset.s1', n_orders: 50, mean_lines: 100, max_units: 500, seed: 101 },
+  { name: 'gen.preset.s2', n_orders: 200, mean_lines: 100, max_units: 500, seed: 102 },
+  { name: 'gen.preset.s3', n_orders: 500, mean_lines: 100, max_units: 500, seed: 103 },
 ];
 
 export function ScenarioGenerator() {
@@ -29,9 +31,10 @@ export function ScenarioGenerator() {
   const generate = useGenerateScenario();
   const setScenarioId = useUi((s) => s.setScenarioId);
   const [done, setDone] = useState<{ name: string; n: number } | null>(null);
+  const presets: Values[] = PRESETS.map((p) => ({ ...p, name: t(p.name) }));
   const { register, handleSubmit, reset, formState } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: PRESETS[1],
+    defaultValues: presets[1],
   });
   const num = { valueAsNumber: true };
 
@@ -47,7 +50,7 @@ export function ScenarioGenerator() {
         <p className="text-xs text-muted">{t('gen.hint')}</p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted">{t('gen.presets')}:</span>
-          {PRESETS.map((p) => (
+          {presets.map((p) => (
             <Button key={p.name} type="button" size="sm" variant="secondary" onClick={() => reset(p)}>
               {p.name.split(' ')[0]} · {p.n_orders}
             </Button>

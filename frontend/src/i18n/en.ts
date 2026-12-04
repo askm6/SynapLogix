@@ -34,6 +34,7 @@ export const en: Record<MessageKey, string> = {
   'fuel.stations': '{n} stations',
   'fuel.range': 'From {min} to {max} · {stations}',
   'fuel.source': 'Source: {source}',
+  'fuel.demoSource': 'demo data, with no connection to the Ministry',
   'topbar.reset': 'Reset demo',
   'topbar.resetHint': 'Deletes the scenarios, fleets and runs you created and goes back to the initial data.',
   'topbar.resetConfirm': 'Delete every scenario, fleet and run created in demo mode and start from scratch?',
@@ -142,6 +143,9 @@ export const en: Record<MessageKey, string> = {
   'gen.seed': 'Seed',
   'gen.submit': 'Generate scenario',
   'gen.presets': 'Templates from the report',
+  'gen.preset.s1': 'S1 Small',
+  'gen.preset.s2': 'S2 Medium',
+  'gen.preset.s3': 'S3 Brief',
   'gen.done': 'Scenario “{name}” generated: {n} orders.',
 
   'import.title': 'Import files',

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="388" viewBox="0 0 880 388">
+<rect width="880" height="388" fill="white"/>
+<text x="241" y="30" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111827" text-anchor="middle">Trucks needed</text>
+<line x1="78" x2="404" y1="306" y2="306" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="310" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">0</text>
+<line x1="78" x2="404" y1="263.2" y2="263.2" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="267.2" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">50</text>
+<line x1="78" x2="404" y1="220.39999999999998" y2="220.39999999999998" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="224.39999999999998" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">100</text>
+<line x1="78" x2="404" y1="177.6" y2="177.6" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="181.6" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">150</text>
+<line x1="78" x2="404" y1="134.79999999999998" y2="134.79999999999998" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="138.79999999999998" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">200</text>
+<line x1="78" x2="404" y1="92" y2="92" stroke="#E5E7EB" stroke-width="1"/>
+<text x="70" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">250</text>
+<line x1="78" x2="404" y1="306" y2="306" stroke="#9CA3AF" stroke-width="1"/>
+<line x1="91.3061224489796" x2="91.3061224489796" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="91.3061224489796" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">50</text>
+<line x1="124.57142857142857" x2="124.57142857142857" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="124.57142857142857" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">100</text>
+<line x1="191.10204081632654" x2="191.10204081632654" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="191.10204081632654" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">200</text>
+<line x1="257.63265306122446" x2="257.63265306122446" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="257.63265306122446" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">300</text>
+<line x1="324.1632653061224" x2="324.1632653061224" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="324.1632653061224" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">400</text>
+<line x1="390.6938775510204" x2="390.6938775510204" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="390.6938775510204" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">500</text>
+<text x="241" y="346" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#374151" text-anchor="middle">Orders</text>
+<text x="34" y="199" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#374151" text-anchor="middle" transform="rotate(-90 34 199)">Trucks</text>
+<polyline points="91.3,288.0 124.6,274.3 191.1,240.9 257.6,202.4 324.2,174.2 390.7,143.4" fill="none" stroke="#1F2937" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<polyline points="91.3,284.6 124.6,265.8 191.1,224.7 257.6,181.9 324.2,139.9 390.7,111.7" fill="none" stroke="#6B7280" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="91.3061224489796" cy="284.6" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="124.57142857142857" cy="265.76800000000003" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="191.10204081632654" cy="224.68" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="257.63265306122446" cy="181.88" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="324.1632653061224" cy="139.936" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="390.6938775510204" cy="111.68799999999999" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<polyline points="91.3,286.3 124.6,270.9 191.1,231.5 257.6,191.3 324.2,149.4 390.7,123.7" fill="none" stroke="#F47230" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="91.3061224489796" cy="286.312" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<circle cx="124.57142857142857" cy="270.904" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<circle cx="191.10204081632654" cy="231.52800000000002" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<circle cx="257.63265306122446" cy="191.296" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<circle cx="324.1632653061224" cy="149.352" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<circle cx="390.6938775510204" cy="123.672" r="4" fill="#F47230" stroke="white" stroke-width="2"/>
+<polyline points="91.3,285.5 124.6,270.9 191.1,234.1 257.6,193.9 324.2,159.6 390.7,129.7" fill="none" stroke="#1D8FE8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="91.3061224489796" cy="285.456" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<circle cx="124.57142857142857" cy="270.904" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<circle cx="191.10204081632654" cy="234.096" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<circle cx="257.63265306122446" cy="193.86399999999998" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<circle cx="324.1632653061224" cy="159.624" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<circle cx="390.6938775510204" cy="129.66400000000002" r="4" fill="#1D8FE8" stroke="white" stroke-width="2"/>
+<text x="399.6938775510204" y="115.68799999999999" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#374151" text-anchor="start">227</text>
+<text x="399.6938775510204" y="128.688" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#374151" text-anchor="start">213</text>
+<text x="399.6938775510204" y="141.688" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#374151" text-anchor="start">206</text>
+<text x="399.6938775510204" y="154.688" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#374151" text-anchor="start">190</text>
+<line x1="96" x2="118" y1="52" y2="52" stroke="#6B7280" stroke-width="2"/>
+<circle cx="107" cy="52" r="4" fill="#6B7280"/>
+<text x="124" y="56" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Clarke-Wright</text>
+<line x1="246" x2="268" y1="52" y2="52" stroke="#1D8FE8" stroke-width="2.5"/>
+<circle cx="257" cy="52" r="4" fill="#1D8FE8"/>
+<text x="274" y="56" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Simulated annealing</text>
+<line x1="96" x2="118" y1="70" y2="70" stroke="#F47230" stroke-width="2.5"/>
+<circle cx="107" cy="70" r="4" fill="#F47230"/>
+<text x="124" y="74" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="start">OR-Tools</text>
+<line x1="246" x2="268" y1="70" y2="70" stroke="#1F2937" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="274" y="74" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Lower bound</text>
+<text x="691" y="30" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111827" text-anchor="middle">Computation time of Clarke-Wright</text>
+<line x1="528" x2="854" y1="306" y2="306" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="310" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">0</text>
+<line x1="528" x2="854" y1="270.3333333333333" y2="270.3333333333333" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="274.3333333333333" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">50</text>
+<line x1="528" x2="854" y1="234.66666666666669" y2="234.66666666666669" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="238.66666666666669" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">100</text>
+<line x1="528" x2="854" y1="199" y2="199" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="203" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">150</text>
+<line x1="528" x2="854" y1="163.33333333333334" y2="163.33333333333334" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="167.33333333333334" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">200</text>
+<line x1="528" x2="854" y1="127.66666666666666" y2="127.66666666666666" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="131.66666666666666" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">250</text>
+<line x1="528" x2="854" y1="92" y2="92" stroke="#E5E7EB" stroke-width="1"/>
+<text x="520" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="end">300</text>
+<line x1="528" x2="854" y1="306" y2="306" stroke="#9CA3AF" stroke-width="1"/>
+<line x1="541.3061224489796" x2="541.3061224489796" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="541.3061224489796" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">50</text>
+<line x1="574.5714285714286" x2="574.5714285714286" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="574.5714285714286" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">100</text>
+<line x1="641.1020408163265" x2="641.1020408163265" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="641.1020408163265" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">200</text>
+<line x1="707.6326530612245" x2="707.6326530612245" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="707.6326530612245" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">300</text>
+<line x1="774.1632653061224" x2="774.1632653061224" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="774.1632653061224" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">400</text>
+<line x1="840.6938775510205" x2="840.6938775510205" y1="306" y2="311" stroke="#9CA3AF" stroke-width="1"/>
+<text x="840.6938775510205" y="325" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#374151" text-anchor="middle">500</text>
+<text x="691" y="346" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#374151" text-anchor="middle">Orders</text>
+<text x="484" y="199" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#374151" text-anchor="middle" transform="rotate(-90 484 199)">Time (ms)</text>
+<polyline points="541.3,302.7 574.6,301.9 641.1,272.1 707.6,269.9 774.2,207.5 840.7,205.1" fill="none" stroke="#6B7280" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="541.3061224489796" cy="302.7166693491163" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="574.5714285714286" cy="301.93050465453416" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="641.1020408163265" cy="272.1226586599757" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="707.6326530612245" cy="269.85889534140006" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="774.1632653061224" cy="207.54830134357326" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<circle cx="840.6938775510205" cy="205.13480931854184" r="4" fill="#6B7280" stroke="white" stroke-width="2"/>
+<text x="840.6938775510205" y="194.13480931854184" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#374151" text-anchor="middle">141 ms</text>
+<text x="440" y="380" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#111827" text-anchor="middle">Figure 4. Scalability of the optimisers (simulated annealing and OR-Tools limited to 20 s per run)</text>
+</svg>

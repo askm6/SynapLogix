@@ -22,7 +22,8 @@ export const es = {
   'fuel.title': 'Combustible en Mataró',
   'fuel.subtitle': 'Precios de las estaciones de Mataró, donde repostan los camiones.',
   'fuel.diesel': 'Gasóleo A',
-  'fuel.dieselHint': 'Los camiones repostan gasóleo A en Mataró: su precio fija el coste de cada optimización.',
+  'fuel.dieselHint':
+    'Los camiones repostan gasóleo A en Mataró: su precio fija el coste de cada optimización.',
   'fuel.status.live': 'En directo',
   'fuel.status.stale': 'Último precio conocido',
   'fuel.status.reference': 'Precio de referencia',
@@ -32,6 +33,7 @@ export const es = {
   'fuel.stations': '{n} estaciones',
   'fuel.range': 'De {min} a {max} · {stations}',
   'fuel.source': 'Fuente: {source}',
+  'fuel.demoSource': 'datos de demostración, sin conexión al Ministerio',
   'topbar.reset': 'Restablecer demo',
   'topbar.resetHint': 'Borra los escenarios, flotas y ejecuciones creados y vuelve a los datos iniciales.',
   'topbar.resetConfirm':
@@ -140,6 +142,9 @@ export const es = {
   'gen.seed': 'Semilla',
   'gen.submit': 'Generar escenario',
   'gen.presets': 'Plantillas de la memoria',
+  'gen.preset.s1': 'S1 Pequeño',
+  'gen.preset.s2': 'S2 Mediano',
+  'gen.preset.s3': 'S3 Enunciado',
   'gen.done': 'Escenario «{name}» generado: {n} pedidos.',
 
   'import.title': 'Importar ficheros',

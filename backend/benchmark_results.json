@@ -1,5 +1,5 @@
 {
- "machine": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel · Python 3.13.2",
+ "machine": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel · Python 3.14.0",
  "fleet": {
   "capacity_units": 60000,
   "speed_kmh": 70,
@@ -34,14 +34,25 @@
     "avg_margin_h": 11.9,
     "orders": 48
    },
+   "ortools": {
+    "trucks": 21,
+    "km": 33400.2,
+    "cost": 36740.21,
+    "hours": 477.1,
+    "load_factor": 0.9,
+    "avg_margin_h": 11.6,
+    "orders": 48
+   },
+   "ortools_fallback": false,
    "errors": [],
    "seconds": {
-    "data_generation": 0.007964760001050309,
-    "distance_matrix": 0.003617320000194013,
-    "dates": 0.004462579998653382,
-    "clarke_wright": 0.004011339996941388,
-    "simulated_annealing": 10.000159999995958,
-    "validation": 0.0002594200079329312
+    "data_generation": 0.0031650799966882913,
+    "distance_matrix": 0.0006430000008549541,
+    "dates": 0.002950619993498549,
+    "clarke_wright": 0.0029862000024877488,
+    "simulated_annealing": 10.000097500014817,
+    "ortools": 10.025846599979559,
+    "validation": 0.0006656800047494471
    }
   },
   "S2": {
@@ -85,14 +96,25 @@
     "avg_margin_h": 9.5,
     "orders": 184
    },
+   "ortools": {
+    "trucks": 84,
+    "km": 118458.8,
+    "cost": 130304.72,
+    "hours": 1692.3,
+    "load_factor": 0.905,
+    "avg_margin_h": 9.5,
+    "orders": 184
+   },
+   "ortools_fallback": false,
    "errors": [],
    "seconds": {
-    "data_generation": 0.025802459998521952,
-    "distance_matrix": 0.0024228399968706073,
-    "dates": 0.016177580005023628,
-    "clarke_wright": 0.03786174000124447,
-    "simulated_annealing": 30.000487700017402,
-    "validation": 0.000991800002520904
+    "data_generation": 0.02194193999748677,
+    "distance_matrix": 0.0009210200048983097,
+    "dates": 0.019243879994610323,
+    "clarke_wright": 0.03512724000029266,
+    "simulated_annealing": 30.00080949999392,
+    "ortools": 30.01855050001177,
+    "validation": 0.002699199999915436
    }
   },
   "S3": {
@@ -139,65 +161,82 @@
    },
    "simulated_annealing": {
     "trucks": 214,
-    "km": 296482.3,
-    "cost": 326130.57,
-    "hours": 4235.5,
+    "km": 296742.0,
+    "cost": 326416.16,
+    "hours": 4239.2,
     "load_factor": 0.927,
-    "avg_margin_h": 15.1,
+    "avg_margin_h": 15.7,
     "orders": 474
    },
+   "ortools": {
+    "trucks": 217,
+    "km": 307834.3,
+    "cost": 338617.74,
+    "hours": 4397.6,
+    "load_factor": 0.914,
+    "avg_margin_h": 15.5,
+    "orders": 474
+   },
+   "ortools_fallback": false,
    "errors": [],
    "seconds": {
-    "data_generation": 0.06675049999612384,
-    "distance_matrix": 0.002473980007926002,
-    "dates": 0.03980985999805853,
-    "clarke_wright": 0.26975508000468834,
-    "simulated_annealing": 60.00129280000692,
-    "validation": 0.002461560006486252
+    "data_generation": 0.048758919996907936,
+    "distance_matrix": 0.0009247799927834422,
+    "dates": 0.03780951999360695,
+    "clarke_wright": 0.2006497199938167,
+    "simulated_annealing": 60.00109649999649,
+    "ortools": 60.06208780000452,
+    "validation": 0.006898960005491972
    }
   }
  },
  "scalability": [
   {
    "orders": 50,
-   "clarke_wright_seconds": 0.004433199996128678,
+   "clarke_wright_seconds": 0.004602799977874383,
    "clarke_wright_trucks": 25,
    "simulated_annealing_trucks": 24,
+   "ortools_trucks": 23,
    "lower_bound": 21
   },
   {
    "orders": 100,
-   "clarke_wright_seconds": 0.010265199991408736,
+   "clarke_wright_seconds": 0.005704900017008185,
    "clarke_wright_trucks": 47,
-   "simulated_annealing_trucks": 42,
+   "simulated_annealing_trucks": 41,
+   "ortools_trucks": 41,
    "lower_bound": 37
   },
   {
    "orders": 200,
-   "clarke_wright_seconds": 0.041232400020817295,
+   "clarke_wright_seconds": 0.04749160000937991,
    "clarke_wright_trucks": 95,
    "simulated_annealing_trucks": 84,
+   "ortools_trucks": 87,
    "lower_bound": 76
   },
   {
    "orders": 300,
-   "clarke_wright_seconds": 0.16184389998670667,
+   "clarke_wright_seconds": 0.05066509998869151,
    "clarke_wright_trucks": 145,
    "simulated_annealing_trucks": 131,
+   "ortools_trucks": 134,
    "lower_bound": 121
   },
   {
    "orders": 400,
-   "clarke_wright_seconds": 0.28114690000074916,
+   "clarke_wright_seconds": 0.13801639998564497,
    "clarke_wright_trucks": 194,
-   "simulated_annealing_trucks": 172,
+   "simulated_annealing_trucks": 171,
+   "ortools_trucks": 183,
    "lower_bound": 154
   },
   {
    "orders": 500,
-   "clarke_wright_seconds": 0.25661959999706596,
+   "clarke_wright_seconds": 0.1413998000207357,
    "clarke_wright_trucks": 227,
-   "simulated_annealing_trucks": 207,
+   "simulated_annealing_trucks": 206,
+   "ortools_trucks": 213,
    "lower_bound": 190
   }
  ]

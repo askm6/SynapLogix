@@ -147,7 +147,7 @@ Status: accepted input alternatives verified; implementation approach pending.
 - **Affected requirements:** data storage and import (CU-01, RF-01 to RF-04).
 - **Affected implementation and documentation:** `docker-compose.yml`,
   `backend/app`, `backend/migrations`, `backend/scripts`, `database/README.md`,
-  `docs/data/schema-mapping.md`, `docs/diagrams` (figures 2 and 3), README.
+  `docs/data/schema-mapping.md`, `docs/diagrams` (figures 2 and 3), README, the P1 report.
 - **Confirmation date:** 2026-12-03.
 
 ### DEC-11 — Clock of the application
