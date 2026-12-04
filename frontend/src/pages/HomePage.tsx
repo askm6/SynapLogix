@@ -87,10 +87,12 @@ export function HomePage() {
 
           <Card title={t('home.currentFleet')}>{fleet.data && <FleetFacts fleet={fleet.data} />}</Card>
 
-          <FuelPricesCard />
+          {/* Fuel takes the third column on two rows, so "how to start" fills the row under the other two
+              cards instead of standing alone at the end. */}
+          <FuelPricesCard className="lg:col-start-3 lg:row-span-2 lg:row-start-1" />
 
-          <Card title={t('home.steps')}>
-            <ol className="flex flex-col gap-1">
+          <Card title={t('home.steps')} className="lg:col-span-2">
+            <ol className="grid grid-cols-[minmax(0,1fr)] gap-1 sm:grid-cols-2">
               {STEPS.map(({ key, to, icon: Icon }, i) => (
                 <li key={key}>
                   <Link

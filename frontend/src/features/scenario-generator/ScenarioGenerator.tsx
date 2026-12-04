@@ -42,7 +42,7 @@ export function ScenarioGenerator() {
   });
 
   return (
-    <Card title={t('gen.title')}>
+    <Card title={t('gen.title')} className="xl:self-start">
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <p className="text-xs text-muted">{t('gen.hint')}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -56,7 +56,7 @@ export function ScenarioGenerator() {
         <Field label={t('gen.name')} htmlFor="gen-name">
           <Input id="gen-name" aria-invalid={!!formState.errors.name} {...register('name')} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <Field label={t('gen.nOrders')} htmlFor="gen-orders">
             <Input
               id="gen-orders"

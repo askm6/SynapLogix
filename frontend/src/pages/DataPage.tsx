@@ -92,7 +92,7 @@ function ScenariosTab() {
   const selected = scenarios.data?.find((s) => s.scenario_id === scenarioId) ?? scenarios.data?.[0];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <Card title={t('data.tab.scenarios')}>
           {scenarios.isLoading ? (

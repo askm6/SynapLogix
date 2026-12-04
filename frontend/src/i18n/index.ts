@@ -49,7 +49,12 @@ export function makeFormat(language: Language) {
     maximumFractionDigits: 2,
     useGrouping: 'always',
   });
-  const pct = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
+  // Always one decimal, so a column reads 90,0 % next to 78,8 % (not 90 %); changes carry their sign.
+  const pctOptions = { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+  const pct = new Intl.NumberFormat(locale, pctOptions);
+  const change = new Intl.NumberFormat(locale, { ...pctOptions, signDisplay: 'exceptZero' });
+  // Chart axes: 3,5 M, 16 mil.
+  const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
   const dateTime = new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: 'short',
@@ -77,6 +82,9 @@ export function makeFormat(language: Language) {
     perLitre: (x: number) => `${n3.format(x)} €/L`,
     litres: (x: number) => `${n0.format(x)} L`,
     pct: (x: number) => pct.format(x),
+    /** A relative change with its sign: +14,2 %, -8,5 %, and 0,0 % for a change smaller than 0,05 %. */
+    change: (x: number) => change.format(x),
+    compact: (x: number) => compact.format(x),
     seconds: (x: number) => `${x < 1 ? number(2).format(x) : n1.format(x)} s`,
     dateTime: (iso: string) => dateTime.format(parse(iso)),
     date: (iso: string) => date.format(parse(iso)),
