@@ -8,7 +8,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.api.schemas import Destination
 from app.db.session import get_engine, get_session
@@ -35,9 +35,40 @@ def test_an_unreachable_database_answers_503_in_the_contract_format(client: Test
     app.dependency_overrides[get_session] = down
     response = client.get("/products", headers=ORIGIN)
     assert response.status_code == 503
-    assert response.json() == {"detail": {"message": "The database is not available; check that SQL Server is running",
-                                          "field": None}}
+    assert response.json() == {"detail": {
+        "message": "The database is not available: check that SQL Server is running and BDIADelivery is restored",
+        "field": None,
+    }}
     assert response.headers["access-control-allow-origin"] == ORIGIN["Origin"]
+
+
+@pytest.mark.parametrize(
+    ("state", "message"),
+    [
+        ("42000", "[42000] Cannot open database \"BDIADelivery\" requested by the login. The login failed. (4060)"),
+        ("28000", "[28000] Login failed for user 'sa'. (18456)"),
+    ],
+)
+def test_a_database_not_restored_or_a_refused_login_is_unavailable_too(client: TestClient, state: str, message: str):
+    """SQL Server reports these as ProgrammingError; for the interface they mean the same: not available."""
+    def not_ready() -> Iterator[None]:
+        raise ProgrammingError("SELECT 1", {}, Exception(state, message))
+        yield  # pragma: no cover
+
+    app.dependency_overrides[get_session] = not_ready
+    response = client.get("/scenarios")
+    assert response.status_code == 503 and response.json()["detail"]["field"] is None
+
+
+def test_any_other_database_error_is_a_500(client: TestClient):
+    def bug() -> Iterator[None]:
+        raise ProgrammingError("SELECT nothing", {}, Exception("42S02", "[42S02] Invalid object name 'Nothing'. (208)"))
+        yield  # pragma: no cover
+
+    app.dependency_overrides[get_session] = bug
+    response = client.get("/scenarios")
+    assert response.status_code == 500
+    assert response.json()["detail"]["message"] == "Database error (ProgrammingError); see the API log"
 
 
 def test_an_unexpected_error_answers_500_with_cors_headers(client: TestClient):

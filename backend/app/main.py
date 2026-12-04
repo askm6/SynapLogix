@@ -89,13 +89,28 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
     return error(422, f"{field}: {message}" if field else message, field)
 
 
+# ODBC states of a server that cannot be reached or refuses the login, and SQL Server errors 4060 (cannot
+# open the database: not restored yet) and 18456 (login failed), which pyodbc reports as ProgrammingError.
+UNAVAILABLE_STATES = {"08001", "08004", "08S01", "HYT00", "HYT01", "28000"}
+UNAVAILABLE_ERRORS = ("(4060)", "(18456)")
+
+
+def database_unavailable(exc: SQLAlchemyError) -> bool:
+    if isinstance(exc, (OperationalError, InterfaceError)):
+        return True
+    args: tuple[object, ...] = getattr(getattr(exc, "orig", None), "args", ())
+    details = " ".join(str(arg) for arg in args)
+    return bool(args) and (str(args[0]) in UNAVAILABLE_STATES or any(code in details for code in UNAVAILABLE_ERRORS))
+
+
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
-    """The database unreachable answers 503 (the interface shows its "backend unavailable" notice with Retry);
-    any other database error 500. Both are logged with the request."""
+    """The database unreachable or not restored answers 503 (the interface shows its "backend unavailable"
+    notice with Retry); any other database error 500. Both are logged with the request."""
     log.error("Database error on %s %s: %s", request.method, request.url.path, exc)
-    if isinstance(exc, (OperationalError, InterfaceError)):
-        return error(503, "The database is not available; check that SQL Server is running")
+    if database_unavailable(exc):
+        return error(503, "The database is not available: check that SQL Server is running and BDIADelivery "
+                          "is restored")
     return error(500, f"Database error ({type(exc).__name__}); see the API log")
 
 

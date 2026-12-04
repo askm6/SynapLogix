@@ -1,0 +1,11 @@
+# Build context of backend/Dockerfile (the repository root): only the backend and the data it reads.
+*
+!backend
+!data
+
+# Local environments and caches.
+backend/.venv
+**/__pycache__
+**/*.pyc
+backend/.mypy_cache
+backend/.pytest_cache
