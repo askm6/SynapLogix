@@ -60,6 +60,20 @@ Running the scripts does **not** reproduce the class data: they generate new ran
 
 Result on 2026-12-03: all checks pass, and the 29,869 rows are identical in the backup and in the dump.
 
+`backend/scripts/verify_class_sources.py` checks that the database comes exactly from the two class folders (`Scripts/` and `BDIADelivery_MySQL/`):
+
+```bash
+python backend/scripts/verify_class_sources.py --scripts <path>/Scripts --dump-folder <path>/BDIADelivery_MySQL
+```
+
+- files: the backup in `database/backups/` is byte for byte the class backup (SHA-256), `database/class/` holds `SQLServer.txt` unchanged, and the dump defines its tables exactly as `MySQLWorkbench.txt`;
+- the backup, restored again side by side, has exactly the rows (every column, geography points included), schema, collation and database options of the database the application uses;
+- the DDL of `SQLServer.txt`, run in a scratch database, builds exactly the same six tables (45 columns, keys, foreign keys, checks and defaults);
+- every row follows the rules of the scripts that do not depend on chance: provinces and their order, customer and destination patterns, each destination inside its province's area, product names and shelf lives, value ranges, products 1 to 1,000 on the lines and one order date;
+- every row and every point is identical in the MySQL dump.
+
+Result on 2026-12-04: all checks pass. The only difference from the scripts is the one described above: the backup has 133 orders of 133 lines, not the 5,000 orders of 200 lines the scripts would generate. It also keeps the backup's AUTO_CLOSE option, so `sys.databases` shows no collation while the database is closed.
+
 ## Getting started
 
 1. Copy `.env.example` to `.env` at the repository root and set `MSSQL_SA_PASSWORD` (at least 8 characters with upper case, lower case, digits and symbols).
