@@ -5,6 +5,10 @@ The body of an import is the file's rows as JSON, in file order. Every error nam
 header is row 1, so the first data row is 2), the field and a code: missing_column, empty, invalid_number,
 not_positive, invalid_date, duplicate or unknown_id. Order line errors name their field as
 "order_lines.<field>", with the rows of the lines file. The API imports nothing when any row has an error.
+
+Order lines are identified by their order and line number, never by their product (REQ-01, AC-04): the same
+product may appear on several lines of an order. The lines file may carry a line_number column; without it,
+the lines of each order are numbered in file order.
 """
 from __future__ import annotations
 
@@ -16,6 +20,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.api.schemas import RowError
+
 FIRST_DATA_ROW = 2
 MAX_ID = 20  # identifiers are VARCHAR(20) in the database
 MAX_NAME = 150
@@ -26,6 +32,11 @@ COLUMNS = {
     "orders": ["order_id", "order_date", "customer_id", "destination_id"],
     "order_lines": ["order_id", "product_id", "quantity"],
 }
+
+
+def row_errors(rows: Rows) -> list[RowError]:
+    """The errors as the response model; a value is only set when the error has one (it is optional)."""
+    return [RowError.model_validate(error) for error in rows.errors]
 
 
 @dataclass
@@ -97,7 +108,7 @@ class _Reader:
 
 
 def _check(kind: str, raws: list[dict[str, Any]], parse: Callable[[_Reader], dict[str, Any]],
-           key: Callable[[dict[str, Any]], str], prefix: str = "") -> Rows:
+           key: Callable[[dict[str, Any]], str], prefix: str = "", key_field: str | None = None) -> Rows:
     result = Rows()
     present = set().union(*(raw.keys() for raw in raws)) if raws else set(COLUMNS[kind])
     missing = [c for c in COLUMNS[kind] if c not in present]
@@ -112,7 +123,7 @@ def _check(kind: str, raws: list[dict[str, Any]], parse: Callable[[_Reader], dic
         item = parse(reader)
         k = key(item)
         if k and k in seen:
-            reader.error(COLUMNS[kind][0], "duplicate", k)
+            reader.error(key_field or COLUMNS[kind][0], "duplicate", k)
         seen.add(k)
         if len(result.errors) == before:
             item["_row"] = row
@@ -161,19 +172,25 @@ def orders(raws: list[dict[str, Any]], destination_ids: set[str]) -> Rows:
 
 
 def order_lines(raws: list[dict[str, Any]], order_ids: set[str], product_ids: set[str]) -> Rows:
+    numbered = any(isinstance(raw, dict) and "line_number" in raw for raw in raws)
+
     def parse(r: _Reader) -> dict[str, Any]:
         line = {
             "order_id": r.text("order_id", MAX_ID),
             "product_id": r.text("product_id", MAX_ID),
             "quantity": r.number("quantity", integer=True, positive=True, high=2_147_483_647),
         }
+        if numbered:
+            line["line_number"] = r.number("line_number", integer=True, positive=True, high=32_767)
         if line["order_id"] and line["order_id"] not in order_ids:
             r.error("order_id", "unknown_id", line["order_id"])
         if line["product_id"] and line["product_id"] not in product_ids:
             r.error("product_id", "unknown_id", line["product_id"])
         return line
 
-    # As on the import screen, a product appears once per order in an imported file.
+    # A line is its order and line number; with no line_number column, the file order numbers the lines, so
+    # no two lines can clash. A repeated product is never a duplicate (AC-04).
     return _check("order_lines", raws, parse,
-                  lambda l: f"{l['order_id']}|{l['product_id']}" if l["order_id"] and l["product_id"] else "",
-                  prefix="order_lines.")
+                  lambda l: f"{l['order_id']}|{l['line_number']}" if numbered and l["order_id"] and l.get("line_number")
+                  else "",
+                  prefix="order_lines.", key_field="line_number")

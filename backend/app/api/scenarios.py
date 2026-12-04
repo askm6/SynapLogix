@@ -14,7 +14,8 @@ boundaries are pending (DEC-04). Order lines carry line_number, because a produc
 """
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+import json
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,14 +24,14 @@ from sqlalchemy.orm import Session
 
 from app.api import validation
 from app.api.catalog import catalog_destinations, catalog_products
-from app.api.schemas import ErrorDetail, Order, OrderLine, OrdersImportResult, ScenarioSummary
+from app.api.schemas import ErrorDetail, Order, OrderLine, OrdersImportResult, RowError, ScenarioSummary, ScenarioType
 from app.db import scenarios as data
 from app.db.models import Ejecucion, Escenario
 from app.db.session import get_session
 
 router = APIRouter(tags=["scenarios"])
 SessionDep = Annotated[Session, Depends(get_session)]
-NOT_FOUND = {404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario"}}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario"}}
 
 
 class GenerateScenarioRequest(BaseModel):
@@ -74,7 +75,7 @@ def summary(scenario: Escenario, totals: data.Totals | None) -> ScenarioSummary:
     return ScenarioSummary(
         scenario_id=scenario.IdEscenario,
         name=scenario.Nombre,
-        type=scenario.Tipo,
+        type=cast(ScenarioType, scenario.Tipo),
         seed=scenario.Semilla,
         created_at=scenario.FechaCreacion.isoformat(timespec="seconds"),
         n_orders=totals.n_orders,
@@ -118,12 +119,15 @@ def import_orders(request: OrdersImportRequest, session: SessionDep) -> OrdersIm
     errors += [{"row": o["_row"], "field": "order_id", "code": "empty", "value": o["order_id"]}
                for o in orders.valid if not errors and o["order_id"] not in with_lines]
     if errors:
-        return OrdersImportResult(dataset="orders", imported=0, errors=errors, scenario=None)
+        return OrdersImportResult(dataset="orders", imported=0, scenario=None,
+                                  errors=[RowError.model_validate(error) for error in errors])
+    # The file's line numbers when it has them; otherwise each order's lines are numbered in file order.
     number: dict[str, int] = {}
     line_rows = []
     for line in lines.valid:
         number[line["order_id"]] = number.get(line["order_id"], 0) + 1
-        line_rows.append(data.LineRow(line["order_id"], number[line["order_id"]], line["product_id"], line["quantity"]))
+        line_rows.append(data.LineRow(line["order_id"], line.get("line_number") or number[line["order_id"]],
+                                      line["product_id"], line["quantity"]))
     scenario = data.create_imported(
         session, request.scenario.name, request.scenario.type,
         [data.OrderRow(o["order_id"], o["order_date"], o["customer_id"], o["destination_id"]) for o in orders.valid],
@@ -151,20 +155,28 @@ def delete_scenario(scenario_id: str, session: SessionDep) -> Response:
     return Response(status_code=204)
 
 
+def _json(rows: list[dict[str, object]]) -> Response:
+    """A list of plain rows as JSON. Orders and lines come from the database with known types, so they are
+    serialized directly instead of through one Pydantic object each: a 500,000-line scenario answers in about
+    a second instead of eight. The response models above still document the shape."""
+    return Response(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
 @router.get("/orders", response_model=list[Order], responses=NOT_FOUND)
-def list_orders(session: SessionDep, scenario_id: Annotated[str, Query()]) -> list[Order]:
+def list_orders(session: SessionDep, scenario_id: Annotated[str, Query()]) -> Response:
     scenario = require(session, scenario_id)
-    return [
-        Order(order_id=o.order_id, scenario_id=scenario_id, order_date=o.order_date, customer_id=o.customer_id,
-              destination_id=o.destination_id)
+    return _json([
+        {"order_id": o.order_id, "scenario_id": scenario_id, "order_date": o.order_date.isoformat(),
+         "customer_id": o.customer_id, "destination_id": o.destination_id}
         for o in data.orders(session, scenario)
-    ]
+    ])
 
 
 @router.get("/orders/lines", response_model=list[OrderLine], responses=NOT_FOUND)
-def list_order_lines(session: SessionDep, scenario_id: Annotated[str, Query()]) -> list[OrderLine]:
+def list_order_lines(session: SessionDep, scenario_id: Annotated[str, Query()]) -> Response:
     scenario = require(session, scenario_id)
-    return [
-        OrderLine(order_id=l.order_id, line_number=l.line_number, product_id=l.product_id, quantity=l.quantity)
-        for l in data.lines(session, scenario)
-    ]
+    return _json([
+        {"order_id": line.order_id, "line_number": line.line_number, "product_id": line.product_id,
+         "quantity": line.quantity}
+        for line in data.lines(session, scenario)
+    ])

@@ -55,10 +55,10 @@ def get(session: Session, scenario_id: str) -> Escenario | None:
 
 def orders(session: Session, scenario: Escenario) -> list[OrderRow]:
     if scenario.Origen == "class":
-        rows = session.execute(
+        class_rows = session.execute(
             select(Pedido.IdPedido, Pedido.FechaPedido, Pedido.IdCliente, Pedido.IdDestino).order_by(Pedido.IdPedido)
         )
-        return [OrderRow(str(i), when.date(), str(c), str(d)) for i, when, c, d in rows]
+        return [OrderRow(str(i), when.date(), str(c), str(d)) for i, when, c, d in class_rows]
     rows = session.execute(
         select(PedidoEscenario.IdPedido, PedidoEscenario.FechaPedido, PedidoEscenario.IdCliente,
                PedidoEscenario.IdDestino)
@@ -69,11 +69,11 @@ def orders(session: Session, scenario: Escenario) -> list[OrderRow]:
 
 def lines(session: Session, scenario: Escenario) -> list[LineRow]:
     if scenario.Origen == "class":
-        rows = session.execute(
+        class_rows = session.execute(
             select(LineaPedido.IdPedido, LineaPedido.NumeroLinea, LineaPedido.IdProducto, LineaPedido.Cantidad)
             .order_by(LineaPedido.IdPedido, LineaPedido.NumeroLinea)
         )
-        return [LineRow(str(o), n, str(p), q) for o, n, p, q in rows]
+        return [LineRow(str(o), n, str(p), q) for o, n, p, q in class_rows]
     rows = session.execute(
         select(LineaPedidoEscenario.IdPedido, LineaPedidoEscenario.NumeroLinea, LineaPedidoEscenario.IdProducto,
                LineaPedidoEscenario.Cantidad)
@@ -114,10 +114,14 @@ def destinations_of(session: Session, scenario: Escenario, order_ids: Iterable[s
 
 
 # ------------------------------------------------------------------------------------------ storing orders
+SEQUENCES = {GENERATED_PREFIX: "SeqEscenariosGenerados", IMPORTED_PREFIX: "SeqEscenariosImportados"}
+
+
 def next_id(session: Session, prefix: str) -> str:
-    numbers = session.scalars(select(Escenario.IdEscenario).where(Escenario.IdEscenario.like(f"{prefix}%"))).all()
-    last = max((int(n[len(prefix):]) for n in numbers if n[len(prefix):].isdigit()), default=0)
-    return f"{prefix}{last + 1:04d}"
+    """The next identifier of a kind of scenario (GEN0001, IMP0001, ...). It comes from a SQL Server sequence
+    (migration 0006), so an identifier is never given twice, even after its scenario is deleted."""
+    number = session.execute(text(f"SELECT NEXT VALUE FOR {SEQUENCES[prefix]}")).scalar_one()
+    return f"{prefix}{number:04d}"
 
 
 def _store(session: Session, scenario: Escenario, order_rows: Sequence[OrderRow], line_rows: Sequence[LineRow]) -> None:

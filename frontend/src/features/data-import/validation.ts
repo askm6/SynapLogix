@@ -72,6 +72,7 @@ function check<T>(
   raws: RawRow[],
   parse: (r: ReturnType<typeof reader>, raw: RawRow, row: number, errors: RowError[]) => T,
   key: (item: T) => string,
+  keyField: string = COLUMNS[kind][0],
 ): Validated<T> {
   const errors = missingColumns(kind, header);
   if (errors.length) return { rows: [], errors };
@@ -82,7 +83,7 @@ function check<T>(
     const before = errors.length;
     const item = parse(reader(raw, row, errors), raw, row, errors);
     const k = key(item);
-    if (k && seen.has(k)) errors.push({ row, field: COLUMNS[kind][0], code: 'duplicate', value: k });
+    if (k && seen.has(k)) errors.push({ row, field: keyField, code: 'duplicate', value: k });
     seen.add(k);
     if (errors.length === before) rows.push(item);
   });
@@ -146,17 +147,24 @@ export function validateOrders(
   );
 }
 
+/**
+ * Order lines are identified by their order and line number, never by their product (REQ-01, AC-04): the
+ * same product may appear on several lines of an order. The file may carry an optional line_number column;
+ * without it, the API numbers the lines of each order in file order.
+ */
 export function validateOrderLines(header: string[], raws: RawRow[], ctx: Context): Validated<OrderLine> {
+  const numbered = header.includes('line_number');
   return check(
     'order_lines',
     header,
     raws,
     (r, _raw, row, errors) => {
-      const line = {
+      const line: OrderLine = {
         order_id: r.text('order_id'),
         product_id: r.text('product_id'),
         quantity: r.number('quantity', { integer: true, positive: true }),
       };
+      if (numbered) line.line_number = r.number('line_number', { integer: true, positive: true });
       if (line.order_id && ctx.orderIds && !ctx.orderIds.has(line.order_id)) {
         errors.push({ row, field: 'order_id', code: 'unknown_id', value: line.order_id });
       }
@@ -165,7 +173,9 @@ export function validateOrderLines(header: string[], raws: RawRow[], ctx: Contex
       }
       return line;
     },
-    // The primary key of order_lines is (order_id, product_id).
-    (l) => (l.order_id && l.product_id ? `${l.order_id}|${l.product_id}` : ''),
+    // A line is (order_id, line_number). Without the column the lines are numbered in file order, so they
+    // cannot clash; a repeated product is never a duplicate.
+    (l) => (numbered && l.order_id && l.line_number ? `${l.order_id}|${l.line_number}` : ''),
+    'line_number',
   );
 }

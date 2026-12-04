@@ -168,14 +168,14 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 
 **Response checking.** Every response is validated against its schema in `src/services/api/schemas.ts` (built on the entity schemas of `src/types/entities.ts`). A response with a missing field or a wrong type fails at the call, naming the endpoint and the field, for example `GET /results → 0.total_km: expected number`. With the real API, a notice at the top of every screen says when the backend cannot be reached or answers outside the contract, with a **Retry** button.
 
-**Validation.** The interface validates imported files before sending them (RF-04: missing columns, empty fields, invalid numbers, non-positive values, invalid dates, duplicates and unknown identifiers, each with its row and field). The API must validate again; its `ImportResult.errors` uses the same `RowError` shape.
+**Validation.** The interface validates imported files before sending them (RF-04: missing columns, empty fields, invalid numbers, non-positive values, invalid dates, duplicates and unknown identifiers, each with its row and field). The API must validate again; its `ImportResult.errors` uses the same `RowError` shape. Order lines are identified by their order and line number, never by their product: the same product may appear on several lines of an order (REQ-01, AC-04). The lines file may carry an optional `line_number` column (a repeated number is the duplicate); without it the lines of each order are numbered in file order.
 
 ## Connecting the backend
 
 1. Implement the endpoints of the table above in FastAPI, with the bodies and responses of `src/types/api.ts` (snake_case, naive ISO date-times). The data comes from the class database BDIADelivery on SQL Server ([database/README.md](../database/README.md)); its Spanish tables map to these entities as described in [docs/data/schema-mapping.md](../docs/data/schema-mapping.md).
 2. Allow the frontend's origin in CORS (`http://localhost:5173` in development).
 3. In `frontend/.env`, set `VITE_USE_MOCKS=false` and `VITE_API_URL` to the API address, and restart `npm run dev`.
-4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. The mock service is the reference behaviour: catalog imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
+4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. Against the real backend, `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` drives every endpoint and flow through this client, so every response is validated with `schemas.ts`; it leaves the database as it was. The mock service is the reference behaviour: catalog imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
 5. Optionally return `geometry` (the OSRM road path) in `RunDetail.routes`; without it the map fetches the road paths from the public OSRM servers.
 
 ## Mock mode
@@ -208,7 +208,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 
 ## Tests
 
-- **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`).
+- **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`). `services/api/live.test.ts` runs the same client against the real backend when `VITE_LIVE_API` is set, and is skipped otherwise.
 - **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalog and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error. All run against the dev server in mock mode.
 
 ## Pending

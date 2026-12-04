@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
@@ -18,14 +19,18 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.fleet import fleet_id, parse_fleet_id
 from app.api.schemas import (
+    Algorithm,
     ErrorDetail,
     FleetSnapshot,
     InfeasibleOrder,
+    InfeasibleReason,
     OptimizeRequest,
     OptimizeResponse,
     Run,
     RunDetail,
     RunKpis,
+    RunMessage,
+    RunStatus,
     RouteDetail,
     Stop,
 )
@@ -36,11 +41,18 @@ from app.optim import runs
 
 router = APIRouter(tags=["optimization"])
 SessionDep = Annotated[Session, Depends(get_session)]
-NOT_FOUND = {404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario, fleet or run"}}
+NOT_FOUND: dict[int | str, dict[str, Any]] = {
+    404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario, fleet or run"}
+}
 
 
 def _iso(moment: datetime) -> str:
     return moment.isoformat(timespec="seconds")
+
+
+def _number(value: Decimal | None) -> float:
+    """A stored indicator as a number (only read for finished runs, where every indicator is filled)."""
+    return float(value) if value is not None else 0.0
 
 
 def _not_found(message: str, field: str | None) -> HTTPException:
@@ -53,11 +65,11 @@ def _run(row: Ejecucion) -> Run:
         run_id=runs.run_id(row.IdEjecucion),
         scenario_id=row.IdEscenario,
         fleet_id=fleet_id(row.IdFlota),
-        algorithm=row.Algoritmo,
-        n_trucks=row.NumCamiones if done else 0,
-        total_km=float(row.KmTotales) if done else 0.0,
-        total_cost=float(row.CosteTotal) if done else 0.0,
-        computation_time_s=float(row.TiempoCalculoS) if done else 0.0,
+        algorithm=cast(Algorithm, row.Algoritmo),
+        n_trucks=(row.NumCamiones or 0) if done else 0,
+        total_km=_number(row.KmTotales) if done else 0.0,
+        total_cost=_number(row.CosteTotal) if done else 0.0,
+        computation_time_s=_number(row.TiempoCalculoS) if done else 0.0,
         created_at=_iso(row.FechaCreacion),
     )
 
@@ -100,71 +112,73 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
     """Status and progress of a run; when done, its indicators, routes, stops and infeasible orders."""
     row = _find(session, run_id)
     flota = row.flota
-    detail = {
-        "run": _run(row),
-        "status": row.Estado,
-        "progress": float(row.Progreso),
-        "scenario_name": session.get(Escenario, row.IdEscenario).Nombre,
-        "fleet": FleetSnapshot(
+    scenario = session.get(Escenario, row.IdEscenario)
+    detail = RunDetail(
+        run=_run(row),
+        status=cast(RunStatus, row.Estado),
+        progress=float(row.Progreso),
+        scenario_name=scenario.Nombre if scenario is not None else row.IdEscenario,
+        fleet=FleetSnapshot(
             fleet_id=fleet_id(flota.IdFlota),
             capacity_units=flota.CapacidadUnidades,
             speed_kmh=float(flota.VelocidadKmh),
             cost_per_km=float(flota.CostePorKm),
             max_driving_hours=float(flota.HorasMaxConduccion) if flota.HorasMaxConduccion is not None else None,
         ),
-        "kpis": None,
-        "routes": [],
-        "stops": [],
-        "infeasible": [],
-        "validation_errors": [],
-    }
+        kpis=None,
+        routes=[],
+        stops=[],
+        infeasible=[],
+        validation_errors=[],
+    )
+    # Optional fields are sent only when they have a value (the contract's message is optional, not nullable).
     if row.Mensaje:
-        detail["message"] = row.Mensaje
+        detail.message = cast(RunMessage, row.Mensaje)
     if row.Error:
-        detail["error"] = row.Error
-    if row.Estado == "done":
-        name = runs.run_id(row.IdEjecucion)
-        rutas = session.execute(
-            select(Ruta).where(Ruta.IdEjecucion == row.IdEjecucion).options(selectinload(Ruta.paradas))
-            .order_by(Ruta.NumeroCamion)
-        ).scalars().all()
-        destinations = scenarios.destinations_of(
-            session, session.get(Escenario, row.IdEscenario), (i.IdPedido for i in row.inviables)
-        ) if row.inviables else {}
-        detail.update(
-            kpis=RunKpis(
-                total_hours=float(row.HorasTotales),
-                avg_load_factor=float(row.FactorCargaMedio),
-                avg_expiry_margin_h=float(row.MargenCaducidadMedioH),
-                orders_served=row.PedidosServidos,
-                orders_infeasible=row.NumPedidosInviables,
-                lower_bound=row.CotaInferiorCamiones,
-            ),
-            routes=[
-                RouteDetail(
-                    route_id=runs.route_id(name, r.NumeroCamion), run_id=name, truck_number=r.NumeroCamion,
-                    km=float(r.Km), duration_h=float(r.DuracionH), units=r.Unidades,
-                    load_factor=float(r.FactorCarga), departure_at=_iso(r.Salida), return_at=_iso(r.Regreso),
-                )
-                for r in rutas
-            ],
-            stops=[
-                Stop(
-                    route_id=runs.route_id(name, r.NumeroCamion), stop_order=p.Orden,
-                    destination_id=p.IdDestino, order_id=p.IdPedido,
-                    estimated_arrival=_iso(p.LlegadaEstimada), expiry_margin_h=float(p.MargenCaducidadH),
-                )
-                for r in rutas
-                for p in r.paradas
-            ],
-            infeasible=[
-                InfeasibleOrder(order_id=i.IdPedido, destination_id=destinations[i.IdPedido],
-                                units=i.Unidades, reason=i.Motivo)
-                for i in row.inviables
-            ],
-            validation_errors=json.loads(row.ErroresValidacion or "[]"),
+        detail.error = row.Error
+    if row.Estado != "done":
+        return detail
+
+    name = runs.run_id(row.IdEjecucion)
+    rutas = session.execute(
+        select(Ruta).where(Ruta.IdEjecucion == row.IdEjecucion).options(selectinload(Ruta.paradas))
+        .order_by(Ruta.NumeroCamion)
+    ).scalars().all()
+    destinations = (
+        scenarios.destinations_of(session, scenario, (i.IdPedido for i in row.inviables))
+        if row.inviables and scenario is not None else {}
+    )
+    detail.kpis = RunKpis(
+        total_hours=_number(row.HorasTotales),
+        avg_load_factor=_number(row.FactorCargaMedio),
+        avg_expiry_margin_h=_number(row.MargenCaducidadMedioH),
+        orders_served=row.PedidosServidos or 0,
+        orders_infeasible=row.NumPedidosInviables or 0,
+        lower_bound=row.CotaInferiorCamiones or 0,
+    )
+    detail.routes = [
+        RouteDetail(
+            route_id=runs.route_id(name, r.NumeroCamion), run_id=name, truck_number=r.NumeroCamion,
+            km=float(r.Km), duration_h=float(r.DuracionH), units=r.Unidades,
+            load_factor=float(r.FactorCarga), departure_at=_iso(r.Salida), return_at=_iso(r.Regreso),
         )
-    return RunDetail(**detail)
+        for r in rutas
+    ]
+    detail.stops = [
+        Stop(
+            route_id=runs.route_id(name, r.NumeroCamion), stop_order=p.Orden, destination_id=p.IdDestino,
+            order_id=p.IdPedido, estimated_arrival=_iso(p.LlegadaEstimada), expiry_margin_h=float(p.MargenCaducidadH),
+        )
+        for r in rutas
+        for p in r.paradas
+    ]
+    detail.infeasible = [
+        InfeasibleOrder(order_id=i.IdPedido, destination_id=destinations.get(i.IdPedido, ""), units=i.Unidades,
+                        reason=cast(InfeasibleReason, i.Motivo))
+        for i in row.inviables
+    ]
+    detail.validation_errors = json.loads(row.ErroresValidacion or "[]")
+    return detail
 
 
 @router.delete("/results/{run_id}", status_code=204, responses=NOT_FOUND)

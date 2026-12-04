@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app.db.session import get_engine
 from app.main import app
+from tests.sequences import sequences_restored
 from tests.test_api import db
 
 pytestmark = db
@@ -26,19 +27,20 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture(autouse=True)
 def cleanup() -> Iterator[None]:
-    """Removes what a test imports or creates and resets the run identities."""
-    with get_engine().begin() as connection:
-        scenarios = set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars())
-        last_run = connection.execute(text("SELECT ISNULL(MAX(IdEjecucion), 0) FROM Ejecuciones")).scalar_one()
-        last_route = connection.execute(text("SELECT ISNULL(MAX(IdRuta), 0) FROM Rutas")).scalar_one()
-    yield
-    with get_engine().begin() as connection:
-        for scenario in set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars()) - scenarios:
-            connection.execute(text("DELETE FROM Escenarios WHERE IdEscenario = :id"), {"id": scenario})
-        connection.execute(text("DELETE FROM ProductosImportados WHERE IdProducto LIKE 'T-%' OR IdProducto = '25'"))
-        connection.execute(text("DELETE FROM DestinosImportados WHERE IdDestino LIKE 'T-%'"))
-        connection.execute(text(f"DBCC CHECKIDENT ('Ejecuciones', RESEED, {int(last_run)}) WITH NO_INFOMSGS"))
-        connection.execute(text(f"DBCC CHECKIDENT ('Rutas', RESEED, {int(last_route)}) WITH NO_INFOMSGS"))
+    """Removes what a test imports or creates and resets the run identities and scenario sequences."""
+    with sequences_restored():
+        with get_engine().begin() as connection:
+            scenarios = set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars())
+            last_run = connection.execute(text("SELECT ISNULL(MAX(IdEjecucion), 0) FROM Ejecuciones")).scalar_one()
+            last_route = connection.execute(text("SELECT ISNULL(MAX(IdRuta), 0) FROM Rutas")).scalar_one()
+        yield
+        with get_engine().begin() as connection:
+            for scenario in set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars()) - scenarios:
+                connection.execute(text("DELETE FROM Escenarios WHERE IdEscenario = :id"), {"id": scenario})
+            connection.execute(text("DELETE FROM ProductosImportados WHERE IdProducto LIKE 'T-%' OR IdProducto = '25'"))
+            connection.execute(text("DELETE FROM DestinosImportados WHERE IdDestino LIKE 'T-%'"))
+            connection.execute(text(f"DBCC CHECKIDENT ('Ejecuciones', RESEED, {int(last_run)}) WITH NO_INFOMSGS"))
+            connection.execute(text(f"DBCC CHECKIDENT ('Rutas', RESEED, {int(last_route)}) WITH NO_INFOMSGS"))
 
 
 def class_rows(table: str) -> int:
@@ -166,7 +168,6 @@ def test_invalid_orders_and_lines_are_reported_and_no_scenario_is_created(client
         {"row": 4, "field": "destination_id", "code": "unknown_id", "value": "D000"},
         {"row": 3, "field": "order_lines.order_id", "code": "unknown_id", "value": "B-9"},
         {"row": 4, "field": "order_lines.product_id", "code": "unknown_id", "value": "NOPE"},
-        {"row": 5, "field": "order_lines.order_id", "code": "duplicate", "value": "B-1|7"},
         {"row": 6, "field": "order_lines.quantity", "code": "not_positive", "value": "-1"},
     ]
     assert len(client.get("/scenarios").json()) == before
@@ -189,3 +190,26 @@ def test_an_imported_scenario_can_be_optimized_with_imported_destinations(client
     assert detail["status"] == "done", detail.get("error")
     assert detail["kpis"]["orders_served"] == 2 and detail["run"]["n_trucks"] == 1
     assert {(s["order_id"], s["destination_id"]) for s in detail["stops"]} == {("A-2", "T-D1"), ("A-1", "25")}
+
+
+def test_a_product_repeated_on_distinct_lines_is_kept(client: TestClient):
+    """REQ-01, AC-04: lines are identified by order and line number, never by product."""
+    orders = [{"order_id": "O001", "order_date": "2026-11-20", "customer_id": "C1", "destination_id": "25"}]
+    numbered = [{"order_id": "O001", "line_number": 1, "product_id": "7", "quantity": 20},
+                {"order_id": "O001", "line_number": 2, "product_id": "7", "quantity": 30}]
+    result = client.post("/orders/import", json=orders_body(orders, numbered)).json()
+    assert result["errors"] == [] and result["scenario"]["total_units"] == 50
+    lines = client.get("/orders/lines", params={"scenario_id": result["scenario"]["scenario_id"]}).json()
+    assert lines == [{"order_id": "O001", "line_number": 1, "product_id": "7", "quantity": 20},
+                     {"order_id": "O001", "line_number": 2, "product_id": "7", "quantity": 30}]
+
+    # Without a line_number column the lines are numbered in file order; the repeat is still kept.
+    unnumbered = [{k: v for k, v in line.items() if k != "line_number"} for line in numbered]
+    result = client.post("/orders/import", json=orders_body(orders, unnumbered)).json()
+    lines = client.get("/orders/lines", params={"scenario_id": result["scenario"]["scenario_id"]}).json()
+    assert [(line["line_number"], line["quantity"]) for line in lines] == [(1, 20), (2, 30)]
+
+    # Two lines with the same number are the duplicate.
+    clash = [{**numbered[0]}, {**numbered[1], "line_number": 1}]
+    errors = client.post("/orders/import", json=orders_body(orders, clash)).json()["errors"]
+    assert errors == [{"row": 3, "field": "order_lines.line_number", "code": "duplicate", "value": "O001|1"}]

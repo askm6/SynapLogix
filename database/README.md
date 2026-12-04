@@ -24,7 +24,7 @@ Tables SynapLogix adds through its own migrations, next to the class tables and 
 | `ConfiguracionesFlota` | 1 | `IdFlota` | Fleet configurations saved from the Fleet screen (`F001`, `F002`, ... in the API): capacity in product units, average speed (km/h), cost per km and an optional daily driving-hours limit, all checked > 0, and the creation date. The most recent one is the current fleet. Migration `0002` creates it with the test fleet of the report as `F001` (60,000 units, 70 km/h, €1.10/km, no limit) |
 | `ProductosImportados` | 0 | `IdProducto` (text) | Products of `POST /products/import`: name, sale price (≥ 0), manufacturing days (≥ 0) and shelf-life days (> 0). With the identifier of a class product they replace it in the catalog of the API |
 | `DestinosImportados` | 0 | `IdDestino` (text, never `D000`) | Destinations of `POST /destinations/import`: name, latitude, longitude and optional km from Mataró |
-| `Escenarios` | 1 | `IdEscenario` | Every scenario: `BDIA` (the class orders, real, origin `class`), generated ones (`GEN0001`, ..., training, origin `generated`, with seed, number of orders, mean lines and maximum units) and imported ones (`IMP0001`, ..., origin `imported`) |
+| `Escenarios` | 1 | `IdEscenario` | Every scenario: `BDIA` (the class orders, real, origin `class`), generated ones (`GEN0001`, ..., training, origin `generated`, with seed, number of orders, mean lines and maximum units) and imported ones (`IMP0001`, ..., origin `imported`). The numbers come from a sequence per kind (migration `0006`), so an identifier is never reused after its scenario is deleted |
 | `PedidosEscenario` | 0 | `IdEscenario`, `IdPedido` | Orders of generated (`ORD0001`, ...) and imported scenarios: position (`Orden`), date, customer and destination (text identifiers of the class or imported catalog, checked by the API) |
 | `LineasPedidoEscenario` | 0 | `IdEscenario`, `IdPedido`, `NumeroLinea` | Their lines: product (text identifier) and quantity (> 0) |
 | `Ejecuciones` | 0 | `IdEjecucion` | Optimization runs (`RUN0001`, ... in the API): scenario (FK), fleet (FK), algorithm, time limit, status (`queued`, `running`, `done`, `failed`), progress 0 to 1, message, and when done the indicators of section 7.1 and the validator's result |
@@ -104,5 +104,6 @@ Schema changes go through Alembic migrations in `backend/migrations/`. The first
 | `0003_optimization_runs` | `Ejecuciones`, `Rutas`, `Paradas` and `PedidosInviables` |
 | `0004_scenarios` | `Escenarios` (with `BDIA`), `PedidosEscenario`, `LineasPedidoEscenario`; runs reference their scenario; order identifiers of the results become text |
 | `0005_imports` | `ProductosImportados`, `DestinosImportados`; scenario orders and lines rebuilt with text identifiers (generated orders become `ORD0001`, ..., keeping their rows); stop destinations become text |
+| `0006_scenario_sequences` | `SeqEscenariosGenerados` and `SeqEscenariosImportados`: the numbers of `GEN…` and `IMP…` scenarios, never given twice |
 
 The class tables are never changed by the application. On a database restored before these migrations existed, run `alembic upgrade head` from `backend/`.

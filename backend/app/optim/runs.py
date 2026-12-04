@@ -17,10 +17,12 @@ import logging
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from typing import TypeVar
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -49,6 +51,7 @@ from synaplogix.routing import (
 )
 
 log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 REASONS = {DOES_NOT_FIT: "does_not_fit"}  # anything else is "would_expire"
 PROGRESS_EVERY_S = 0.5
@@ -77,6 +80,7 @@ class Problem:
     products: dict[str, Product]
     destinations: dict[str, Destination]
     fleet: Fleet
+    seed: int = 1  # of the metaheuristic: the scenario's seed, or 1 (as the interface's mock solver)
 
 
 def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) -> Problem:
@@ -102,11 +106,15 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) 
         if p.product_id in product_ids
     }
     destination_ids = {o.destination for o in orders}
-    destinations = {
-        d.destination_id: Destination(d.destination_id, d.name, d.latitude, d.longitude)
-        for d in catalog_destinations(session)
-        if d.destination_id == DEPOT or d.destination_id in destination_ids
-    }
+    destinations: dict[str, Destination] = {}
+    for d in catalog_destinations(session):
+        if d.destination_id != DEPOT and d.destination_id not in destination_ids:
+            continue
+        if d.latitude is None or d.longitude is None:
+            # AC-05: distances are not invented for a destination without coordinates.
+            raise ValueError(f"Destination {d.destination_id} ({d.name}) has no GPS coordinates: "
+                             f"distances to it cannot be computed")
+        destinations[d.destination_id] = Destination(d.destination_id, d.name, d.latitude, d.longitude)
     return Problem(
         orders,
         products,
@@ -117,6 +125,7 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) 
             float(fleet.CostePorKm),
             float(fleet.HorasMaxConduccion) if fleet.HorasMaxConduccion is not None else None,
         ),
+        scenario.Semilla if scenario.Semilla is not None else 1,
     )
 
 
@@ -132,7 +141,8 @@ class Solution:
     fallback: bool = False
 
 
-def solve(problem: Problem, algorithm: str, seconds: float, seed: int = 1, on_progress=lambda fraction: None) -> Solution:
+def solve(problem: Problem, algorithm: str, seconds: float, seed: int | None = None,
+          on_progress: Callable[[float], None] = lambda fraction: None) -> Solution:
     """Section 4.3, steps 3 to 6. Progress: 2 % after the feasibility check, 5 to 100 % during the search."""
     started = time.perf_counter()
     inst = Instance.build(problem.orders, problem.products, distance_matrix(problem.destinations), problem.fleet)
@@ -142,7 +152,8 @@ def solve(problem: Problem, algorithm: str, seconds: float, seed: int = 1, on_pr
     routes = clarke_wright(inst, feasible)
     fallback = False
     if algorithm == "metaheuristic":
-        routes = simulated_annealing(inst, routes, seconds, seed, on_progress=lambda f: on_progress(0.05 + 0.95 * f))
+        routes = simulated_annealing(inst, routes, seconds, problem.seed if seed is None else seed,
+                                     on_progress=lambda f: on_progress(0.05 + 0.95 * f))
     elif algorithm == "ortools":
         found = _with_clock(lambda: solve_ortools(inst, feasible, routes, seconds), seconds, on_progress)
         if found is None:
@@ -154,7 +165,7 @@ def solve(problem: Problem, algorithm: str, seconds: float, seed: int = 1, on_pr
                     time.perf_counter() - started, fallback)
 
 
-def _with_clock(work, seconds: float, on_progress):
+def _with_clock(work: Callable[[], T], seconds: float, on_progress: Callable[[float], None]) -> T:
     """Runs `work` (OR-Tools, which reports no progress) while a timer reports the elapsed fraction."""
     done = threading.Event()
 
@@ -254,7 +265,8 @@ def execute(id_: int) -> None:
 
         try:
             problem = load_problem(session, run.IdEscenario, run.flota)
-            solution = solve(problem, run.Algoritmo, float(run.LimiteTiempoS), seed=1, on_progress=progress)
+            session.commit()  # ends the read transaction: no connection is held while solving
+            solution = solve(problem, run.Algoritmo, float(run.LimiteTiempoS), on_progress=progress)
             session.refresh(run)
             store(session, run, solution)
             session.commit()

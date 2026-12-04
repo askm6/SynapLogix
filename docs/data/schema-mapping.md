@@ -39,8 +39,11 @@ Each order line carries its parent order identifier in `IdPedido`.
 Application field names are proposed and must be coordinated with the
 shared contracts.
 
-Implemented in `backend/app/api/catalog.py` (2026-12-03): identifiers are
-returned as text, `line_number` is part of every order line, and the
+Implemented in `backend/app/api/catalog.py` and `backend/app/api/scenarios.py`
+(2026-12-03, imports 2026-12-04): identifiers are returned as text,
+`line_number` is part of every order line (imported lines keep the file's
+line numbers or are numbered in file order, and a repeated product is kept
+on its own line, as in the example below), and the
 order date is returned as a date while the time-of-day rules (DEC-04) are
 pending. The class database has no depot and no scenarios: the API adds the
 depot Mataró (`D000`) to the destinations and exposes the class orders as

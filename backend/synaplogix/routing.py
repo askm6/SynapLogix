@@ -2,12 +2,15 @@
 independent validator and KPIs (sections 5.3, 5.4 and 7.1 of the P1 report)."""
 from __future__ import annotations
 
+import gc
 import math
 import random
 import time as _time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+
+import numpy
 
 from .data import DEPOT
 from .models import Destination, Fleet, Order, Product, delivery_deadline, earliest_departure
@@ -28,10 +31,35 @@ def haversine_km(a: Destination, b: Destination) -> float:
 
 def distance_matrix(destinations: dict[str, Destination],
                     factor: float = ROAD_FACTOR) -> dict[tuple[str, str], float]:
-    """Full matrix of estimated road km between every pair of points, including Mataró."""
+    """Full matrix of estimated road km between every pair of points, including Mataró.
+
+    The same values as haversine_km(a, b) * factor, computed once per pair: the formula is symmetric to the
+    last bit (the sine of a negated difference is negated, then squared), so d(b, a) is d(a, b). The radians
+    and cosines of each point are computed once. About three times faster than evaluating every ordered
+    pair, which matters with the 1,500 destinations of the class database.
+
+    The garbage collector is paused while the matrix is built: its 2 million keys cannot form reference
+    cycles, but they would trigger full collections over every object alive, which made the build up to ten
+    times slower in a process that already holds other large objects."""
     ids = list(destinations)
-    return {(i, j): (0.0 if i == j else haversine_km(destinations[i], destinations[j]) * factor)
-            for i in ids for j in ids}
+    lat = [math.radians(destinations[i].lat) for i in ids]
+    lon = [math.radians(destinations[i].lon) for i in ids]
+    cos_lat = [math.cos(x) for x in lat]
+    result: dict[tuple[str, str], float] = {}
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        for a, i in enumerate(ids):
+            result[i, i] = 0.0
+            lat1, lon1, cos1 = lat[a], lon[a], cos_lat[a]
+            for b in range(a + 1, len(ids)):
+                h = math.sin((lat[b] - lat1) / 2) ** 2 + cos1 * cos_lat[b] * math.sin((lon[b] - lon1) / 2) ** 2
+                km = 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(h)) * factor
+                result[i, ids[b]] = result[ids[b], i] = km
+    finally:
+        if collecting:
+            gc.enable()
+    return result
 
 
 @dataclass
@@ -110,19 +138,13 @@ TIE_KM = 1e-9  # lengths closer than this are considered equal
 
 def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
     """Savings algorithm: start with one route per order and merge route ends while capacity and
-    expiry are respected, in decreasing order of saving s(i, j) = d(0, i) + d(0, j) - d(i, j)."""
-    d, dest = inst.dist, inst.destination
+    expiry are respected, in decreasing order of saving s(i, j) = d(0, i) + d(0, j) - d(i, j).
+
+    The savings of every pair (a < b, in order) are computed and sorted with numpy, in float64 with the
+    same additions as plain Python, and sorted stably: the same values in the same order as building and
+    sorting the list in Python, with a tenth of the memory (5,000 orders give 12 million pairs)."""
     route_of = {o: [o] for o in feasible}
-    savings = []
-    for a in range(len(feasible)):
-        i = feasible[a]
-        for b in range(a + 1, len(feasible)):
-            j = feasible[b]
-            s = d[DEPOT, dest[i]] + d[DEPOT, dest[j]] - d[dest[i], dest[j]]
-            if s > 0:
-                savings.append((s, i, j))
-    savings.sort(key=lambda t: -t[0])
-    for _, i, j in savings:
+    for i, j in _savings_order(inst, feasible):
         ri, rj = route_of[i], route_of[j]
         if ri is rj:
             continue
@@ -152,6 +174,35 @@ def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
             seen.add(id(r))
             unique.append(r)
     return unique
+
+
+def _savings_order(inst: Instance, feasible: list[str], chunk: int = 1 << 16) -> Iterator[tuple[str, str]]:
+    """The pairs (i, j) of feasible orders with a positive saving, in decreasing order of saving; ties keep
+    the order of the pairs (a < b, by a then b)."""
+    n = len(feasible)
+    if n < 2:
+        return
+    d, dest = inst.dist, inst.destination
+    places = list(dict.fromkeys(dest[o] for o in feasible))
+    index = {place: k for k, place in enumerate(places)}
+    at = numpy.array([index[dest[o]] for o in feasible], dtype=numpy.int64)
+    from_depot = numpy.array([d[DEPOT, place] for place in places], dtype=numpy.float64)
+    between = numpy.array([[d[p, q] for q in places] for p in places], dtype=numpy.float64)
+    values, firsts, seconds = [], [], []
+    for a in range(n - 1):
+        rest = at[a + 1:]
+        s = from_depot[at[a]] + from_depot[rest] - between[at[a], rest]  # (d(0,i) + d(0,j)) - d(i,j)
+        keep = numpy.flatnonzero(s > 0)
+        values.append(s[keep])
+        firsts.append(numpy.full(keep.size, a, dtype=numpy.int32))
+        seconds.append((keep + a + 1).astype(numpy.int32))
+    saving = numpy.concatenate(values)
+    order = numpy.argsort(-saving, kind="stable")
+    first, second = numpy.concatenate(firsts)[order], numpy.concatenate(seconds)[order]
+    del saving, order, values, firsts, seconds
+    for start in range(0, first.size, chunk):
+        for a, b in zip(first[start:start + chunk].tolist(), second[start:start + chunk].tolist()):
+            yield feasible[a], feasible[b]
 
 
 # ------------------------------------------------------------------------- Simulated annealing

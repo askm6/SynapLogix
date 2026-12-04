@@ -43,7 +43,7 @@ def catalog_products(session: Session) -> list[Product]:
     result = []
     for p in session.execute(select(Producto).order_by(Producto.IdProducto)).scalars():
         id_ = str(p.IdProducto)
-        result.append(imported.pop(id_, None) or Product(
+        result.append(imported.pop(id_) if id_ in imported else Product(
             product_id=id_, name=p.Nombre, sale_price=float(p.PrecioVenta),
             manufacturing_days=p.TiempoFabricacionMedioDias, shelf_life_days=p.CaducidadDias,
         ))
@@ -65,7 +65,7 @@ def catalog_destinations(session: Session) -> list[Destination]:
     ).all()
     result = [DEPOT]
     for id_, street, city, province, lat, lon in rows:
-        result.append(imported.pop(str(id_), None) or Destination(
+        result.append(imported.pop(str(id_)) if str(id_) in imported else Destination(
             destination_id=str(id_),
             name=f"{street}, {city} ({province})" if province else f"{street}, {city}",
             latitude=float(lat) if lat is not None else None,
@@ -103,7 +103,7 @@ def import_products(rows: RowsBody, session: SessionDep) -> ImportResult:
     """Adds new products and updates existing ones by product_id (RF-01)."""
     checked = validation.products(rows)
     if checked.errors:
-        return ImportResult(dataset="products", imported=0, errors=checked.errors)
+        return ImportResult(dataset="products", imported=0, errors=validation.row_errors(checked))
     if checked.valid:
         _merge(session, "ProductosImportados", "IdProducto",
                ["IdProducto", "Nombre", "PrecioVenta", "TiempoFabricacionMedioDias", "CaducidadDias"],
@@ -119,7 +119,7 @@ def import_destinations(rows: RowsBody, session: SessionDep) -> ImportResult:
     row with its identifier is left out."""
     checked = validation.destinations(rows)
     if checked.errors:
-        return ImportResult(dataset="destinations", imported=0, errors=checked.errors)
+        return ImportResult(dataset="destinations", imported=0, errors=validation.row_errors(checked))
     kept = [d for d in checked.valid if d["destination_id"] != DEPOT.destination_id]
     if kept:
         _merge(session, "DestinosImportados", "IdDestino",

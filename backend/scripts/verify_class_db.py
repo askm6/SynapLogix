@@ -127,7 +127,7 @@ def main() -> None:
             check(count == expected, f"{table}: {count:,} rows (expected {expected:,})")
 
         print("Schema of the class tables")
-        found = dict(
+        found: dict[str, int] = dict(
             db.execute(
                 text(
                     "SELECT type_desc, COUNT(*) FROM sys.objects WHERE type IN ('PK','UQ','F','C') "

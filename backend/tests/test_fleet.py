@@ -54,7 +54,8 @@ def test_saving_a_configuration_makes_it_current(client: TestClient, restore_fle
     assert response.status_code == 201
     saved = response.json()
     assert saved == {**VALID, "speed_kmh": 80.0, "max_driving_hours": 9.0, "fleet_id": saved["fleet_id"]}
-    assert parse_fleet_id(saved["fleet_id"]) == parse_fleet_id(before[0]["fleet_id"]) + 1
+    previous = parse_fleet_id(before[0]["fleet_id"])
+    assert previous is not None and parse_fleet_id(saved["fleet_id"]) == previous + 1
     assert client.get("/fleet/current").json() == saved
     assert client.get("/fleet").json() == [saved, *before]
     # Without a driving limit
