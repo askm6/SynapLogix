@@ -228,4 +228,4 @@ The project report (sections 7.3 to 7.5) still shows an earlier run that also in
 
 ## Creators
 
-Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet
+Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet 
