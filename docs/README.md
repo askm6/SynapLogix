@@ -1,10 +1,8 @@
 # Documentation
 
-This folder will hold the project documentation: the P1 project report, the architecture and data model diagrams, and the user manual.
+This folder holds the project documentation: requirements, decisions, the mapping of the class database and the architecture and data model diagrams. The P1 project report and its user manual are kept outside the repository.
 
-**Delivery area: all of mainland Spain.** Andorra and Portugal are not served. The P1 brief included them; that change is explained in the main [README](../README.md), and the documentation in this folder follows the new scope.
-
-Until the report is updated, the current figures are in the root [README](../README.md): the delivery area is now mainland Spain only (Portugal and Andorra are out of scope), so the results of sections 7.3 to 7.5 of the report come from an earlier run.
+**Delivery area: all of mainland Spain.** Andorra and Portugal are not served. The P1 brief included them; that change is explained in the main [README](../README.md), and the documentation in this folder follows the new scope. Until the report is updated, its sections 7.3 to 7.5 show an earlier run that included them; the current figures are in the root README.
 
 The frontend documentation, including the API contract the backend has to implement, is in [frontend/README.md](../frontend/README.md).
 
@@ -13,7 +11,7 @@ The frontend documentation, including the API contract the backend has to implem
 | Document | Content |
 |----------|---------|
 | [requirements.md](requirements.md) | Project requirements and acceptance criteria |
-| [decisions.md](decisions.md) | Scope and business-rule decisions (DEC-01 to DEC-10) |
+| [decisions.md](decisions.md) | Scope and business-rule decisions (DEC-01 to DEC-12) |
 | [data/schema-mapping.md](data/schema-mapping.md) | Mapping of the class database to the application model |
 | [diagrams/](diagrams/) | Figures 2 and 3 of the report, updated: Graphviz sources (`.dot`), SVG and PNG |
 | [../database/README.md](../database/README.md) | The database: BDIADelivery on SQL Server 2022, its tables, sources and verification |

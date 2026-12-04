@@ -1,4 +1,4 @@
-# Source Data Mapping
+# Source data mapping
 
 ## Scope
 
@@ -10,7 +10,7 @@ SQL Server 2022 (decision DEC-10). The class backup
 `BDIADelivery_SQLServer.bak` was restored and verified on 2026-12-03;
 see [database/README.md](../../database/README.md).
 
-## Orders and Order Lines
+## Orders and order lines
 
 The following key definitions are consistent across the supplied
 SQL Server scripts and the MySQL dump.
@@ -23,7 +23,7 @@ SQL Server scripts and the MySQL dump.
 Each order line carries its parent order identifier in `IdPedido`.
 `IdProducto` identifies the product, not the order line.
 
-## Proposed Field Mapping
+## Proposed field mapping
 
 | Source field | Application field | Rule |
 |---|---|---|
@@ -49,7 +49,7 @@ pending. The class database has no depot and no scenarios: the API adds the
 depot Mataró (`D000`) to the destinations and exposes the class orders as
 one real scenario, `BDIA`.
 
-## Repeated Products
+## Repeated products
 
 Two lines may reference the same product while having different line
 numbers. They must remain separate after import.
@@ -60,7 +60,7 @@ For example, order 100 with product 25 on lines 1 and 2, containing
 Using only `order_id` and `product_id` as the line identifier would
 incorrectly treat these records as duplicates.
 
-## Sources Inspected
+## Sources inspected
 
 - `bdiadelivery (1).sql`
 - `bdiadelivery_story (1).sql`
@@ -70,7 +70,7 @@ The `BDIADelivery_SQLServer.bak` backup was restored in SQL Server 2022 on
 2026-12-03. Every row of its six tables (29,869 in total) is identical to
 the MySQL dump; `backend/scripts/verify_class_db.py` repeats the check.
 
-## Order Line Constraints
+## Order line constraints
 
 The inspected SQL Server scripts and MySQL dump declare these rules:
 
@@ -84,9 +84,9 @@ The inspected SQL Server scripts and MySQL dump declare these rules:
 Verified on the restored database (2026-12-03): these constraints exist,
 are enabled and trusted, and no row violates them. Of the 17,689 order
 lines, 1,130 order/product pairs appear on more than one line, so the
-repeated-product rule below applies to real data.
+repeated-product rule above applies to real data.
 
-## Import Validation Examples
+## Import validation examples
 
 | Case | Expected outcome |
 |---|---|
@@ -100,7 +100,7 @@ repeated-product rule below applies to real data.
 The import layer must check these rules even when data is read from
 files rather than directly from a database.
 
-## Customer Mapping
+## Customer mapping
 
 The following application field names are proposed and must be
 aligned with the shared contracts before implementation.
@@ -120,7 +120,7 @@ to be rejected.
 Contact details are not routing inputs. Include them in application
 outputs only where a defined feature requires them.
 
-### Customer References
+### Customer references
 
 Each order references a customer through `Pedidos.IdCliente`.
 
@@ -133,7 +133,7 @@ Import validation must report:
 Do not generate replacement customers or silently discard orders
 with unresolved references.
 
-### Validation Examples
+### Validation examples
 
 | Case | Expected outcome |
 |---|---|
@@ -146,7 +146,7 @@ with unresolved references.
 These examples define expected behaviour. They are not evidence
 that an importer has been implemented or tested.
 
-## Product Mapping
+## Product mapping
 
 | Source field | Proposed application field | Mapping rule |
 |---|---|---|
@@ -164,12 +164,12 @@ Its meaning and provenance require clarification before use. It must
 not be treated as observed delivery history or a supervised-learning
 target merely because it exists in the schema.
 
-## Destination Mapping
+## Destination mapping
 
 | Source field | Proposed application field | Mapping rule |
 |---|---|---|
 | IdDestino | destination_id | Preserve the source identifier. |
-| Direccion, Ciudad, Pais | name | Propose a readable display label while preserving the original fields in the source data. |
+| Direccion, Ciudad, IdProvincia | name | A readable label, `"<Direccion>, <Ciudad> (<Provincia>)"`, with the province name from `Provincias`; the original fields stay in the source data. |
 | Latitud | latitude | Preserve a valid latitude when available. |
 | Longitud | longitude | Preserve a valid longitude when available. |
 | Coordenadas | Coordinate extraction | Use a source-specific conversion if separate latitude and longitude values are unavailable. |
@@ -177,7 +177,7 @@ target merely because it exists in the schema.
 The inspected destination tables do not declare a distance-from-Mataró
 field. Do not invent a source mapping for `km_from_mataro`.
 
-## Coordinate Differences
+## Coordinate differences
 
 - The SQL Server scripts declare `Coordenadas` as `geography`.
 - The MySQL dump declares it as `POINT` with SRID 4326.
@@ -196,7 +196,7 @@ reference and consistency with any separately supplied coordinates.
 Missing or conflicting coordinates must produce an explicit validation
 finding. They must not be silently replaced with fabricated values.
 
-## Mapping Example
+## Mapping example
 
 The following synthetic example defines the expected conversion of
 two order lines. It does not represent actual customer data.
