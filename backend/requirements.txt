@@ -1,5 +1,7 @@
 # Calculation core and tests
+numpy>=2.0  # Clarke-Wright savings (also required by OR-Tools)
 pytest>=8
+mypy>=1.13  # type check: python -m mypy app synaplogix tests migrations --ignore-missing-imports
 
 # REST API
 fastapi>=0.165,<1
