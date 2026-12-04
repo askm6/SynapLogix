@@ -136,3 +136,26 @@ def test_no_truck_leaves_before_now():
     assert earliest_departure(order, product) == ready
     assert earliest_departure(order, product, datetime(2026, 12, 2, 9, 0)) == ready
     assert earliest_departure(order, product, datetime(2026, 12, 4, 12, 30)) == datetime(2026, 12, 4, 12, 30)
+
+
+@db
+def test_the_previous_address_of_the_service_is_tried_when_the_current_one_fails(
+    monkeypatch: pytest.MonkeyPatch, saved_readings: None
+):
+    """The Ministry moved the service in December 2026; if an address stops answering, the other is used."""
+    ministry = FakeMinistry()
+
+    def only_the_old_address(url: str) -> Any:
+        if url.startswith("https://new.example"):
+            raise OSError("HTTP Error 503: Service Unavailable")
+        return ministry(url)
+
+    monkeypatch.setattr(module, "_get_json", only_the_old_address)
+    settings = Settings(fuel_prices_url="https://new.example/api", fuel_prices_fallback_url="https://old.example/api")
+    reading = FuelPriceService(settings).current()
+    assert reading.status == "live" and reading.diesel == 1.439
+    assert ministry.calls[-1].startswith("https://old.example/api/EstacionesTerrestres/FiltroMunicipio/")
+
+
+def test_the_service_address_is_the_ministry_current_one():
+    assert Settings(_env_file=None).fuel_prices_url.startswith("https://energia.serviciosmin.gob.es/")

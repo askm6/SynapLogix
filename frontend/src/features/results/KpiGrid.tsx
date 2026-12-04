@@ -18,6 +18,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { Kpi } from '@/components/ui';
+import { costPerKm } from '@/features/fuel/fuel';
 import { useI18n } from '@/i18n';
 import type { RunDetail } from '@/types/api';
 
@@ -72,7 +73,7 @@ export function KpiGrid({ detail }: { detail: RunDetail }) {
       <Kpi
         icon={<Euro className={icon} aria-hidden />}
         label={t('kpi.costPerKm')}
-        value={fuel ? f.price((fuel.fuel_l_per_100km! / 100) * fuel.fuel_price_eur_l!) : '—'}
+        value={fuel ? `${f.price(costPerKm(fuel.fuel_l_per_100km!, fuel.fuel_price_eur_l!))}/km` : '—'}
         hint={fuel ? t('kpi.costPerKmHint') : noFuel}
       />
       <Kpi

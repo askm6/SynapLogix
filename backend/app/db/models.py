@@ -27,6 +27,7 @@ from sqlalchemy import (
     Unicode,
     UnicodeText,
     func,
+    text,
 )
 from sqlalchemy.dialects.mssql import DATETIME2
 from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
@@ -44,6 +45,12 @@ class Geography(UserDefinedType[object]):
 
 class Base(DeclarativeBase):
     pass
+
+
+# Default timestamps of the application tables in Mataró time, as the application writes them (migration 0008,
+# DEC-11): SQL Server's clock (UTC in the container) converted to Europe/Madrid, summer time included.
+MATARO_NOW = text("CONVERT(datetime2(0), SYSDATETIMEOFFSET() AT TIME ZONE 'Romance Standard Time')")
+MATARO_NOW_DATETIME = text("CONVERT(datetime, SYSDATETIMEOFFSET() AT TIME ZONE 'Romance Standard Time')")
 
 
 class Cliente(Base):
@@ -143,11 +150,12 @@ class ConfiguracionFlota(Base):
     VelocidadKmh: Mapped[Decimal] = mapped_column(Numeric(7, 2))
     ConsumoLitros100Km: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # diesel, every truck alike (migration 0007)
     HorasMaxConduccion: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    FechaCreacion: Mapped[datetime] = mapped_column(DateTime, server_default=func.getdate())
+    FechaCreacion: Mapped[datetime] = mapped_column(DateTime, server_default=MATARO_NOW_DATETIME)
 
 
 # Date-times of runs, routes and stops, to the second (naive ISO in the API).
 SECONDS = DATETIME2(precision=0)
+
 
 
 class Escenario(Base):
@@ -172,7 +180,7 @@ class Escenario(Base):
     NumPedidos: Mapped[int | None] = mapped_column(Integer)
     MediaLineas: Mapped[int | None] = mapped_column(Integer)
     MaxUnidades: Mapped[int | None] = mapped_column(Integer)
-    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=MATARO_NOW)
 
 
 class PedidoEscenario(Base):
@@ -232,7 +240,7 @@ class ProductoImportado(Base):
     PrecioVenta: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     TiempoFabricacionMedioDias: Mapped[int] = mapped_column(Integer)
     CaducidadDias: Mapped[int] = mapped_column(Integer)
-    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=MATARO_NOW)
 
 
 class DestinoImportado(Base):
@@ -252,7 +260,7 @@ class DestinoImportado(Base):
     Latitud: Mapped[Decimal] = mapped_column(Numeric(10, 7))
     Longitud: Mapped[Decimal] = mapped_column(Numeric(10, 7))
     KmDesdeMataro: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
-    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+    FechaImportacion: Mapped[datetime] = mapped_column(SECONDS, server_default=MATARO_NOW)
 
 
 class Ejecucion(Base):
@@ -300,7 +308,7 @@ class Ejecucion(Base):
     Beneficio: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # Ingresos - CosteTotal
     ErroresValidacion: Mapped[str | None] = mapped_column(UnicodeText)  # JSON list of the validator's messages
     Error: Mapped[str | None] = mapped_column(Unicode(400))
-    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
+    FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=MATARO_NOW)
 
     flota: Mapped[ConfiguracionFlota] = relationship()
     rutas: Mapped[list[Ruta]] = relationship(

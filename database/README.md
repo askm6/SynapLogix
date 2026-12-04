@@ -107,5 +107,6 @@ Schema changes go through Alembic migrations in `backend/migrations/`. The first
 | `0005_imports` | `ProductosImportados`, `DestinosImportados`; scenario orders and lines rebuilt with text identifiers (generated orders become `ORD0001`, ..., keeping their rows); stop destinations become text |
 | `0006_scenario_sequences` | `SeqEscenariosGenerados` and `SeqEscenariosImportados`: the numbers of `GEN…` and `IMP…` scenarios, never given twice |
 | `0007_fuel_costs` | `ConsumoLitros100Km` replaces `CostePorKm` in `ConfiguracionesFlota` (32 L/100 km for existing fleets); fuel and money columns in `Ejecuciones` and `Rutas`; `PreciosCombustible` |
+| `0008_mataro_time_defaults` | The creation and import dates of the application tables (`Escenarios`, `Ejecuciones`, `ProductosImportados`, `DestinosImportados`, `ConfiguracionesFlota`) default to Mataró time (`SYSDATETIMEOFFSET() AT TIME ZONE 'Romance Standard Time'`, summer time included) instead of the server's clock, which is UTC in the container; the date of `F001` is converted to Mataró time |
 
 The class tables are never changed by the application. On a database restored before these migrations existed, run `alembic upgrade head` from `backend/`.

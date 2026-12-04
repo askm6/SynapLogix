@@ -38,7 +38,7 @@ test('navigation, language and theme on every screen', async ({ page }) => {
     page.getByRole('link', { name: /Hora de Mataró: \d{2}:\d{2}:\d{2} · horario de (invierno|verano)/ }),
   ).toBeVisible();
   await expect(page.getByText('Combustible en Mataró')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Gasóleo A' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Gasóleo A' })).toBeVisible();
   await expect(page.locator('footer')).toContainText(
     'Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet',
   );

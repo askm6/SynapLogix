@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { Fuel } from 'lucide-react';
-import { Badge, Card, Notice, Spinner, TableWrap, cx } from '@/components/ui';
+import { Badge, Card, Notice, Spinner, cx } from '@/components/ui';
 import { useFuelPrices } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
 import { fuelName, STATUS_TONE } from './fuel';
@@ -51,26 +51,28 @@ export function FuelPricesCard() {
                 {t(data.status === 'stale' ? 'fuel.status.staleHint' : 'fuel.status.referenceHint')}
               </Notice>
             )}
-            <TableWrap>
-              <thead>
-                <tr>
-                  <th>{t('fuel.col.fuel')}</th>
-                  <th className="text-right">{t('fuel.col.average')}</th>
-                  <th className="text-right">{t('fuel.col.min')}</th>
-                  <th className="text-right">{t('fuel.col.max')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.fuels.map((item) => (
-                  <tr key={item.code} className={cx(item.code === 'gasoleo_a' && 'font-medium')}>
-                    <td>{fuelName(item.code, item.name, language)}</td>
-                    <td className="text-right tabular-nums">{f.perLitre(item.average)}</td>
-                    <td className="text-right tabular-nums text-muted">{f.perLitre(item.min)}</td>
-                    <td className="text-right tabular-nums text-muted">{f.perLitre(item.max)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </TableWrap>
+            {/* A list, not a table: ten fuels with long names must fit Home's side column. */}
+            <ul className="glass-subtle divide-y divide-line rounded-2xl" aria-label={t('fuel.title')}>
+              {data.fuels.map((item) => (
+                <li key={item.code} className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className={cx('truncate text-sm', item.code === 'gasoleo_a' && 'font-semibold')}>
+                      {fuelName(item.code, item.name, language)}
+                    </div>
+                    {item.stations > 0 && (
+                      <div className="text-[11px] text-muted tabular-nums">
+                        {t('fuel.range', {
+                          min: f.perLitre(item.min).replace(' €/L', ''),
+                          max: f.perLitre(item.max),
+                          stations: t('fuel.stations', { n: f.int(item.stations) }),
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-sm font-medium tabular-nums">{f.perLitre(item.average)}</div>
+                </li>
+              ))}
+            </ul>
             <p className="text-[11px] text-muted">
               {[
                 data.published_at && t('fuel.published', { time: f.dateTime(data.published_at) }),
