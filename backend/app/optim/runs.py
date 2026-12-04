@@ -9,6 +9,13 @@ The solving follows section 4.3 of the report, the same steps as the frontend's 
 (frontend/src/services/mocks/solver/solve.ts): infeasible orders (ERR-04, ERR-05), the Clarke-Wright
 reference, then the simulated annealing or OR-Tools within the time limit, the independent validator and the
 indicators. Distances are Haversine x 1.25 until OSRM is integrated (ERR-06, message approximate_distances).
+
+Real time and real fuel: a run is planned from the moment it is requested, in Mataró time (no truck leaves
+before it; app/core/clock.py), and its costs are its diesel: each truck burns the fleet's fuel_l_per_100km
+at the price of diesel in Mataró when the run starts (app/services/fuel_prices.py). The run keeps that price,
+so its results do not change when the price does. Its sales are those of the orders it serves (quantity x
+sale price of each line), its profit the sales minus the diesel, and its lost sales those of the orders no
+truck can serve.
 """
 from __future__ import annotations
 
@@ -19,7 +26,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TypeVar
@@ -38,6 +45,7 @@ from app.db.models import (
 )
 from app.db.session import get_engine
 from app.optim.ortools_vrp import solve_ortools
+from app.services.fuel_prices import fuel_prices
 from synaplogix.data import DEPOT
 from synaplogix.models import Destination, Fleet, Order, OrderLine, Product
 from synaplogix.routing import (
@@ -79,12 +87,22 @@ class Problem:
     orders: list[Order]
     products: dict[str, Product]
     destinations: dict[str, Destination]
-    fleet: Fleet
+    fleet: Fleet  # its cost_per_km is the diesel: fuel_l_per_100km / 100 x fuel_price
     seed: int = 1  # of the metaheuristic: the scenario's seed, or 1 (as the interface's mock solver)
+    not_before: datetime | None = None  # no truck leaves before this Mataró time (None: the dates alone)
+    fuel_l_per_100km: float = 0.0
+    fuel_price: float = 0.0  # EUR/L of diesel
 
 
-def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) -> Problem:
-    """Orders, lines, products and destinations of a scenario (class or generated), as the core's data model."""
+def order_revenue(order: Order, products: dict[str, Product]) -> float:
+    """Sales of an order: quantity x sale price of each of its lines."""
+    return sum(line.quantity * products[line.product].sale_price for line in order.lines)
+
+
+def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota, fuel_price: float = 0.0,
+                 not_before: datetime | None = None) -> Problem:
+    """Orders, lines, products and destinations of a scenario (class or generated), as the core's data model,
+    with the fleet's cost per km from its diesel consumption at `fuel_price` EUR/L."""
     scenario = scenarios.get(session, scenario_id)
     if scenario is None:
         raise ValueError(f"Unknown scenario {scenario_id}")
@@ -115,6 +133,7 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) 
             raise ValueError(f"Destination {d.destination_id} ({d.name}) has no GPS coordinates: "
                              f"distances to it cannot be computed")
         destinations[d.destination_id] = Destination(d.destination_id, d.name, d.latitude, d.longitude)
+    consumption = float(fleet.ConsumoLitros100Km)
     return Problem(
         orders,
         products,
@@ -122,10 +141,13 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota) 
         Fleet(
             fleet.CapacidadUnidades,
             float(fleet.VelocidadKmh),
-            float(fleet.CostePorKm),
+            consumption / 100 * fuel_price,
             float(fleet.HorasMaxConduccion) if fleet.HorasMaxConduccion is not None else None,
         ),
         scenario.Semilla if scenario.Semilla is not None else 1,
+        not_before,
+        consumption,
+        fuel_price,
     )
 
 
@@ -139,13 +161,15 @@ class Solution:
     validation_errors: list[str]
     computation_time_s: float
     fallback: bool = False
+    revenue: dict[str, float] = field(default_factory=dict)  # sales of each order
 
 
 def solve(problem: Problem, algorithm: str, seconds: float, seed: int | None = None,
           on_progress: Callable[[float], None] = lambda fraction: None) -> Solution:
     """Section 4.3, steps 3 to 6. Progress: 2 % after the feasibility check, 5 to 100 % during the search."""
     started = time.perf_counter()
-    inst = Instance.build(problem.orders, problem.products, distance_matrix(problem.destinations), problem.fleet)
+    inst = Instance.build(problem.orders, problem.products, distance_matrix(problem.destinations), problem.fleet,
+                          problem.not_before)
     infeasible = inst.infeasible_orders()
     feasible = [o.id for o in problem.orders if o.id not in infeasible]
     on_progress(0.02)
@@ -162,7 +186,8 @@ def solve(problem: Problem, algorithm: str, seconds: float, seed: int | None = N
             routes = found
     on_progress(1.0)
     return Solution(inst, routes, infeasible, feasible, validate_solution(inst, routes, feasible),
-                    time.perf_counter() - started, fallback)
+                    time.perf_counter() - started, fallback,
+                    {o.id: order_revenue(o, problem.products) for o in problem.orders})
 
 
 def _with_clock(work: Callable[[], T], seconds: float, on_progress: Callable[[float], None]) -> T:
@@ -188,20 +213,26 @@ def _second(moment: datetime) -> datetime:
     return (moment + timedelta(microseconds=500_000)).replace(microsecond=0)
 
 
-def store(session: Session, run: Ejecucion, solution: Solution) -> None:
-    """Writes routes, stops, infeasible orders and indicators of a finished run."""
+def store(session: Session, run: Ejecucion, solution: Solution, problem: Problem,
+          price_status: str = "reference") -> None:
+    """Writes routes, stops, infeasible orders and indicators of a finished run, with each truck's diesel
+    (litres and cost) and sales, and the run's totals and profit."""
     inst, fleet = solution.instance, solution.instance.fleet
-    total_km = total_hours = load_sum = margin_sum = 0.0
+    litres_per_km = problem.fuel_l_per_100km / 100
+    total_km = total_hours = load_sum = margin_sum = served_revenue = 0.0
     n_stops = 0
     for truck, route in enumerate(solution.routes, 1):
         _, km, arrivals = inst.evaluate(route)
         units = sum(inst.units[o] for o in route)
         duration = inst.with_rest_breaks(inst.hours(km))
         departure = max(inst.departure[o] for o in route)
+        revenue = sum(solution.revenue.get(o, 0.0) for o in route)
         ruta = Ruta(
             NumeroCamion=truck, Km=Decimal(f"{km:.1f}"), DuracionH=Decimal(f"{duration:.1f}"), Unidades=units,
             FactorCarga=Decimal(f"{units / fleet.capacity_units:.3f}"), Salida=_second(departure),
             Regreso=_second(departure + timedelta(hours=duration)),
+            LitrosCombustible=Decimal(f"{km * litres_per_km:.1f}"), CosteCombustible=Decimal(f"{km * fleet.cost_per_km:.2f}"),
+            Ingresos=Decimal(f"{revenue:.2f}"),
         )
         for k, (order, arrival) in enumerate(zip(route, arrivals), 1):
             margin = (inst.deadline[order] - arrival).total_seconds() / 3600
@@ -215,13 +246,22 @@ def store(session: Session, run: Ejecucion, solution: Solution) -> None:
         total_km += km
         total_hours += duration
         load_sum += units / fleet.capacity_units
+        served_revenue += revenue
     for order, reason in solution.infeasible.items():
         run.inviables.append(PedidoInviable(IdPedido=order, Motivo=REASONS.get(reason, "would_expire"),
                                             Unidades=inst.units[order]))
     n = len(solution.routes)
     run.NumCamiones = n
     run.KmTotales = Decimal(f"{total_km:.1f}")
-    run.CosteTotal = Decimal(f"{total_km * fleet.cost_per_km:.2f}")
+    fuel_cost = total_km * fleet.cost_per_km
+    run.CosteTotal = Decimal(f"{fuel_cost:.2f}")
+    run.ConsumoLitros100Km = Decimal(f"{problem.fuel_l_per_100km:.2f}")
+    run.PrecioGasoleo = Decimal(f"{problem.fuel_price:.3f}")
+    run.OrigenPrecio = price_status
+    run.LitrosCombustible = Decimal(f"{total_km * litres_per_km:.1f}")
+    run.Ingresos = Decimal(f"{served_revenue:.2f}")
+    run.IngresosPerdidos = Decimal(f"{sum(solution.revenue.get(o, 0.0) for o in solution.infeasible):.2f}")
+    run.Beneficio = Decimal(f"{served_revenue - fuel_cost:.2f}")
     run.HorasTotales = Decimal(f"{total_hours:.1f}")
     run.FactorCargaMedio = Decimal(f"{load_sum / n:.3f}") if n else Decimal(0)
     run.MargenCaducidadMedioH = Decimal(f"{margin_sum / n_stops:.1f}") if n_stops else Decimal(0)
@@ -264,11 +304,13 @@ def execute(id_: int) -> None:
                 )
 
         try:
-            problem = load_problem(session, run.IdEscenario, run.flota)
+            # Planned from the moment it was requested (Mataró time), with the diesel price of now.
+            price = fuel_prices.current()
+            problem = load_problem(session, run.IdEscenario, run.flota, price.diesel, run.FechaCreacion)
             session.commit()  # ends the read transaction: no connection is held while solving
             solution = solve(problem, run.Algoritmo, float(run.LimiteTiempoS), on_progress=progress)
             session.refresh(run)
-            store(session, run, solution)
+            store(session, run, solution, problem, price.status)
             session.commit()
         except Exception as error:  # noqa: BLE001 - any failure ends the run as "failed", with its reason
             log.exception("Run %s failed", run_id(id_))

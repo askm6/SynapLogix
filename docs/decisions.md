@@ -22,6 +22,8 @@ that a requirement has been confirmed.
 | DEC-08 | Required technologies | The reviewed assignment does not explicitly require OSRM, OR-Tools, Docker or deployment. | Supplementary instructions to be checked |
 | DEC-09 | Destinations without GPS coordinates | The assignment permits GPS coordinates or distance from Mataró; the frontend currently requires coordinates. | Input alternatives verified; handling pending |
 | DEC-10 | Database engine | The class database BDIADelivery on SQL Server 2022 replaces the PostgreSQL database planned in the P1 report. | Confirmed |
+| DEC-11 | Clock of the application | Every time is Mataró's (Europe/Madrid, CET/CEST), and plans are made from the current time. | Confirmed |
+| DEC-12 | Costs | The cost of a run is the diesel its trucks burn at the price in Mataró; sales and profit come from the orders served. | Confirmed |
 
 ## Recording a Confirmed Decision
 
@@ -147,3 +149,41 @@ Status: accepted input alternatives verified; implementation approach pending.
   `backend/app`, `backend/migrations`, `backend/scripts`, `database/README.md`,
   `docs/data/schema-mapping.md`, `docs/diagrams` (figures 2 and 3), README.
 - **Confirmation date:** 2026-12-03.
+
+### DEC-11 — Clock of the application
+
+- **Decision ID:** DEC-11
+- **Source:** team request, 2026-12-04.
+- **Agreed interpretation:** the whole application runs on the current time of Mataró, the depot:
+  Europe/Madrid, with the changes to summer time (CEST, last Sunday of March) and back to winter time
+  (CET, last Sunday of October) from the IANA time zone database (`tzdata`), never from the clock of the
+  computer or of the database container. Every stored timestamp is Mataró local time; generated scenarios
+  are dated today and yesterday; a run plans from the moment it is requested: a truck leaves at 08:00 on the
+  latest ready date of its orders (DEC-04) and never before that moment, so orders that can no longer arrive
+  before their expiry are reported as infeasible (`would_expire`). The interface shows the live time of
+  Mataró. The calculation core keeps planning on dates alone when no current time is given, so the results
+  of the P1 report stay reproducible.
+- **Acceptance example:** a run requested at 12:30 on 4 December 2026 has no departure before
+  2026-12-04T12:30, and an order whose expiry date is 1 December is reported as `would_expire`.
+- **Affected implementation:** `backend/app/core/clock.py`, `backend/synaplogix/models.py`
+  (`earliest_departure`), `backend/app/optim/runs.py`, `frontend/src/lib/clock.ts`, the mock service.
+- **Confirmation date:** 2026-12-04.
+
+### DEC-12 — Costs, sales and profit
+
+- **Decision ID:** DEC-12
+- **Source:** team request, 2026-12-04.
+- **Agreed interpretation:** the cost of the fleet is its fuel. Every truck burns the same diesel per
+  100 km (32 L/100 km by default: the average of a refrigerated articulated truck in long-haul transport,
+  cooling unit included), at the average price of diesel (Gasóleo A) at the stations of Mataró, where the
+  trucks refuel, read from the official service of the Ministry for the Ecological Transition (Geoportal de
+  Gasolineras). A run keeps the price of the moment it starts. Its sales are those of the orders it serves
+  (quantity x sale price of each line), its profit the sales minus the diesel, and its lost sales those of the
+  orders no truck can serve. When the Ministry's service is unavailable, the last saved prices are used,
+  marked as such; before any reading, a reference price (1.45 EUR/L).
+- **Acceptance example:** a run of 8,866.6 km at 32 L/100 km burns 2,837.3 L; at 1.45 EUR/L it costs
+  4,114.08 EUR, and its profit is its sales minus that cost.
+- **Affected implementation:** migration `0007_fuel_costs`, `backend/app/services/fuel_prices.py`,
+  `backend/app/api/fuel.py`, `backend/app/optim/runs.py`, the Fleet, Home, Results and Compare screens, the
+  CSV exports and the mock solver.
+- **Confirmation date:** 2026-12-04.

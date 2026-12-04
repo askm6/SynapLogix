@@ -3,6 +3,10 @@
 Stored in the application table ConfiguracionesFlota (migration 0002). Identifiers follow the frontend's
 format, "F" and three digits ("F001" is the test fleet of the report). Saving creates a new configuration,
 which becomes the current one; earlier ones stay for the history and for the runs that used them.
+
+Every truck is alike, and its cost comes from its fuel (migration 0007): fuel_l_per_100km litres of diesel
+per 100 km, at the price of diesel in Mataró when a run is made (app/services/fuel_prices.py). 32 L/100 km is
+the default: the average of a refrigerated articulated truck in long-haul transport, cooling unit included.
 """
 from __future__ import annotations
 
@@ -14,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.clock import now_mataro
 from app.db.models import ConfiguracionFlota
 from app.db.session import get_session
 
@@ -28,7 +33,7 @@ class FleetConfigIn(BaseModel):
 
     capacity_units: int = Field(gt=0, description="Products a truck carries")
     speed_kmh: float = Field(gt=0, le=99_999.99)
-    cost_per_km: float = Field(gt=0, le=999_999.9999)
+    fuel_l_per_100km: float = Field(gt=0, le=100, description="Diesel consumption of every truck, L/100 km")
     max_driving_hours: float | None = Field(default=None, gt=0, le=999.99, description="Daily limit, or null")
 
 
@@ -50,7 +55,7 @@ def to_api(row: ConfiguracionFlota) -> FleetConfig:
         fleet_id=fleet_id(row.IdFlota),
         capacity_units=row.CapacidadUnidades,
         speed_kmh=float(row.VelocidadKmh),
-        cost_per_km=float(row.CostePorKm),
+        fuel_l_per_100km=float(row.ConsumoLitros100Km),
         max_driving_hours=float(row.HorasMaxConduccion) if row.HorasMaxConduccion is not None else None,
     )
 
@@ -77,8 +82,9 @@ def save_fleet(config: FleetConfigIn, session: SessionDep) -> FleetConfig:
     row = ConfiguracionFlota(
         CapacidadUnidades=config.capacity_units,
         VelocidadKmh=Decimal(str(config.speed_kmh)),
-        CostePorKm=Decimal(str(config.cost_per_km)),
+        ConsumoLitros100Km=Decimal(str(config.fuel_l_per_100km)),
         HorasMaxConduccion=Decimal(str(config.max_driving_hours)) if config.max_driving_hours is not None else None,
+        FechaCreacion=now_mataro(),
     )
     session.add(row)
     session.commit()

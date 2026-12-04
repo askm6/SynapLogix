@@ -12,7 +12,9 @@ digraph arquitectura {
 
   subgraph cluster_logica {
     label="Capa de lógica (Python)"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
-    api [label="API REST · FastAPI + Pydantic\n/products /destinations /orders /scenarios /fleet /optimize /results /health"];
+    api [label="API REST · FastAPI + Pydantic\n/products /destinations /orders /scenarios /fleet /fuel-prices /optimize /results /health"];
+    reloj [label="Reloj de Mataró\nEurope/Madrid (CET/CEST)"];
+    precios [label="Precios de combustible\ncaché y última lectura"];
     acceso [label="Acceso a datos\nSQLAlchemy + pyodbc · migraciones con Alembic"];
 
     subgraph cluster_nucleo {
@@ -21,7 +23,7 @@ digraph arquitectura {
       fechas [label="Módulo de fechas\n(disponibilidad\ny caducidad)"];
       distancias [label="Servicio de distancias\n(Haversine × 1,25;\nOSRM cuando esté disponible)"];
       optimizador [label="Optimizador\nClarke-Wright · OR-Tools\n· metaheurística · validador", style="rounded,filled", fillcolor="#E8F4FF", color="#3AA7FF", penwidth=2.4];
-      indicadores [label="Módulo de indicadores\n(KPIs y exportación CSV)"];
+      indicadores [label="Módulo de indicadores\n(KPIs, gasóleo, ventas, beneficio\ny exportación CSV)"];
     }
   }
 
@@ -29,8 +31,9 @@ digraph arquitectura {
     label="Capa de datos y servicios"; color="#3AA7FF"; style="rounded"; penwidth=1.4;
     sqlserver [shape=cylinder, label="SQL Server 2022 en Docker · BDIADelivery\nClientes · Provincias · Destinos · Productos · Pedidos · LineasPedido
 ProductosImportados · DestinosImportados · Escenarios · PedidosEscenario · LineasPedidoEscenario
-ConfiguracionesFlota · Ejecuciones · Rutas · Paradas · PedidosInviables", margin="0.25,0.12"];
+ConfiguracionesFlota · Ejecuciones · Rutas · Paradas · PedidosInviables · PreciosCombustible", margin="0.25,0.12"];
     osrm [label="OSRM · rutas por carretera\nmapa OSM de España peninsular", style="rounded,filled", fillcolor="#F2F2F2"];
+    ministerio [label="Ministerio para la Transición Ecológica\nprecios de carburantes en Mataró", style="rounded,filled", fillcolor="#F2F2F2"];
   }
 
   web -> api [label="  REST / JSON"];
@@ -46,6 +49,10 @@ ConfiguracionesFlota · Ejecuciones · Rutas · Paradas · PedidosInviables", ma
   acceso -> sqlserver [label="  ODBC (TDS, puerto 1433)"];
   distancias -> osrm [label="  km y minutos"];
   web -> osrm [label="  trazado de rutas", style=dashed];
+  api -> precios;
+  precios -> ministerio [label="  cada 15 min (REST)"];
+  precios -> acceso;
+  reloj -> optimizador [label="  hora actual"];
 
-  { rank=same; sqlserver; osrm; }
+  { rank=same; sqlserver; osrm; ministerio; }
 }

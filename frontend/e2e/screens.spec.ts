@@ -33,6 +33,12 @@ test('navigation, language and theme on every screen', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Panel de control' })).toBeVisible();
   await expect(page.getByText(/a toda la España peninsular/)).toBeVisible();
+  // Mataró's time in the header (CET or CEST) and the fuel prices of Mataró on Home.
+  await expect(
+    page.getByRole('link', { name: /Hora de Mataró: \d{2}:\d{2}:\d{2} · horario de (invierno|verano)/ }),
+  ).toBeVisible();
+  await expect(page.getByText('Combustible en Mataró')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Gasóleo A' })).toBeVisible();
   await expect(page.locator('footer')).toContainText(
     'Creators: Adam Serroukh Kharchich, Marvin Esteban Gonzales & Maxime Pol Marcet',
   );
@@ -151,8 +157,14 @@ test('Fleet: validation, test fleet and saved configurations (CU-04)', async ({ 
   await capacity.fill('0');
   await page.getByRole('button', { name: 'Guardar configuración' }).click();
   await expect(page.getByText('Debe ser mayor que 0')).toBeVisible();
+  const consumption = page.getByLabel('Consumo de gasóleo');
+  await consumption.fill('150');
+  await page.getByRole('button', { name: 'Guardar configuración' }).click();
+  await expect(page.getByText('Debe ser como máximo 100')).toBeVisible();
   await page.getByRole('button', { name: 'Usar flota de prueba de la memoria' }).click();
   await expect(capacity).toHaveValue('60000');
+  await expect(consumption).toHaveValue('32');
+  await expect(page.getByText(/por km con el gasóleo a/)).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByLabel('Horas máximas de conducción al día').fill('9');
   await page.getByRole('button', { name: 'Guardar configuración' }).click();
@@ -170,7 +182,8 @@ test('Optimization, Results, Map and Compare (CU-05 to CU-08)', async ({ page })
   // Results: KPIs, validator, routes with their stops, infeasible orders and both CSV exports.
   await page.getByRole('button', { name: 'Ver resultados' }).click();
   await expect(page).toHaveURL(/\/resultados\/RUN/);
-  for (const kpi of ['Camiones', 'Km totales', 'Coste total', 'Ocupación media', 'Pedidos servidos'])
+  const kpiLabels = ['Camiones', 'Km totales', 'Gasóleo consumido', 'Coste de combustible', 'Ventas', 'Beneficio'];
+  for (const kpi of [...kpiLabels, 'Ocupación media', 'Pedidos servidos'])
     await expect(page.getByText(kpi, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Validación: ninguna ruta supera/)).toBeVisible();
   await page.locator('button[aria-expanded="false"]').first().click();

@@ -20,7 +20,12 @@ export const keys = {
   currentFleet: ['fleet', 'current'] as const,
   runs: ['results'] as const,
   run: (id: string) => ['results', id] as const,
+  fuel: ['fuel-prices'] as const,
 };
+
+/** Fuel prices of Mataró: the backend reads the ministry at most every 15 minutes; refreshed every 5. */
+export const useFuelPrices = () =>
+  useQuery({ queryKey: keys.fuel, queryFn: api.fuel.prices, refetchInterval: 5 * 60_000, staleTime: 60_000 });
 
 export const useProducts = () => useQuery({ queryKey: keys.products, queryFn: api.products.list });
 export const useDestinations = () =>

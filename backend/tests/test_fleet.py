@@ -12,8 +12,9 @@ from app.db.session import get_engine
 from app.main import app
 from tests.test_api import db
 
-TEST_FLEET = {"fleet_id": "F001", "capacity_units": 60000, "speed_kmh": 70.0, "cost_per_km": 1.1, "max_driving_hours": None}
-VALID = {"capacity_units": 12000, "speed_kmh": 80, "cost_per_km": 0.95, "max_driving_hours": 9}
+TEST_FLEET = {"fleet_id": "F001", "capacity_units": 60000, "speed_kmh": 70.0, "fuel_l_per_100km": 32.0,
+              "max_driving_hours": None}
+VALID = {"capacity_units": 12000, "speed_kmh": 80, "fuel_l_per_100km": 29.5, "max_driving_hours": 9}
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +71,9 @@ def test_saving_a_configuration_makes_it_current(client: TestClient, restore_fle
         ({**VALID, "capacity_units": 0}, "capacity_units"),
         ({**VALID, "capacity_units": 1.5}, "capacity_units"),
         ({**VALID, "speed_kmh": 0}, "speed_kmh"),
-        ({**VALID, "cost_per_km": -1}, "cost_per_km"),
+        ({**VALID, "fuel_l_per_100km": -1}, "fuel_l_per_100km"),
+        ({**VALID, "fuel_l_per_100km": 150}, "fuel_l_per_100km"),
+        ({**VALID, "cost_per_km": 1.1}, "cost_per_km"),
         ({**VALID, "max_driving_hours": 0}, "max_driving_hours"),
         ({k: v for k, v in VALID.items() if k != "speed_kmh"}, "speed_kmh"),
         ({**VALID, "fleet_id": "F999"}, "fleet_id"),

@@ -8,6 +8,7 @@
  */
 import type { Destination, FleetConfig, Order, OrderLine, Product } from '@/types/entities';
 import type { InfeasibleReason } from '@/types/api';
+import { naiveMs } from '@/lib/clock';
 
 export const DEPOT = 'D000';
 export const ROAD_FACTOR = 1.25; // ERR-06 fallback: Haversine x road factor
@@ -22,6 +23,8 @@ export interface SolverInput {
   products: Product[];
   destinations: Destination[];
   fleet: FleetConfig;
+  /** No truck leaves before this Mataró time (naive ISO), the moment the run is made; omitted: dates alone. */
+  not_before?: string;
 }
 
 /** Orders prepared for optimization (Python: Instance). */
@@ -73,7 +76,10 @@ function parseDate(iso: string): number {
   return Date.UTC(y, mo - 1, d);
 }
 
-/** Build the instance: units, earliest departure (08:00 on the ready date) and deadline (23:59 on expiry). */
+/**
+ * Build the instance: units, earliest departure (08:00 on the ready date, never before not_before) and
+ * deadline (23:59 on expiry).
+ */
 export function buildInstance(input: SolverInput): Instance {
   const products = new Map(input.products.map((p) => [p.product_id, p]));
   const linesByOrder = new Map<string, OrderLine[]>();
@@ -91,6 +97,7 @@ export function buildInstance(input: SolverInput): Instance {
     destination: new Map(),
     dist: distanceMatrix(input.destinations),
   };
+  const notBefore = input.not_before ? naiveMs(input.not_before) : -Infinity;
   for (const order of input.orders) {
     const lines = linesByOrder.get(order.order_id) ?? [];
     const f = parseDate(order.order_date);
@@ -104,7 +111,7 @@ export function buildInstance(input: SolverInput): Instance {
       expiry = Math.min(expiry, f + (p.manufacturing_days + p.shelf_life_days) * DAY);
     }
     inst.units.set(order.order_id, units);
-    inst.departure.set(order.order_id, f + (1 + maxManufacturing) * DAY + 8 * HOUR);
+    inst.departure.set(order.order_id, Math.max(f + (1 + maxManufacturing) * DAY + 8 * HOUR, notBefore));
     inst.deadline.set(order.order_id, expiry + 23 * HOUR + 59 * 60_000);
     inst.destination.set(order.order_id, order.destination_id);
   }

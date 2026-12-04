@@ -55,7 +55,8 @@ export const fleetConfigSchema = z.object({
   fleet_id: z.string().min(1),
   capacity_units: z.number().int().positive(),
   speed_kmh: z.number().positive(),
-  cost_per_km: z.number().positive(),
+  /** Diesel consumption of every truck, L/100 km; the cost per km comes from it and the diesel price in Mataró. */
+  fuel_l_per_100km: z.number().positive().max(100),
   max_driving_hours: z.number().positive().nullable(),
 });
 export type FleetConfig = z.infer<typeof fleetConfigSchema>;

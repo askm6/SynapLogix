@@ -19,6 +19,9 @@ const route: RouteDetail = {
   load_factor: 0.5,
   departure_at: '2026-11-14T08:00:00',
   return_at: '2026-11-14T14:00:00',
+  fuel_litres: 128,
+  fuel_cost: 185.6,
+  revenue: 5200,
 };
 const stops: Stop[] = [
   {
@@ -89,7 +92,7 @@ describe('CSV export (RF-14)', () => {
         fleet_id: 'F1',
         capacity_units: 200,
         speed_kmh: 70,
-        cost_per_km: 1.1,
+        fuel_l_per_100km: 32,
         max_driving_hours: null,
       },
       kpis: {
@@ -99,6 +102,13 @@ describe('CSV export (RF-14)', () => {
         orders_served: 2,
         orders_infeasible: 1,
         lower_bound: 1,
+        fuel_l_per_100km: 32,
+        fuel_litres: 128,
+        fuel_price_eur_l: 1.45,
+        fuel_price_status: 'live' as const,
+        revenue: 5200,
+        lost_revenue: 900,
+        profit: 5014.4,
       },
       routes: [route],
       stops,
@@ -110,6 +120,9 @@ describe('CSV export (RF-14)', () => {
     const kpis = kpisCsv(detail);
     expect(kpis).toContain('n_trucks;1');
     expect(kpis).toContain('total_cost;440');
+    expect(kpis).toContain('fuel_litres;128');
+    expect(kpis).toContain('profit;5014.4');
+    expect(routesFile[0]).toContain('route_fuel_litres;route_fuel_cost;route_revenue');
     expect(kpis).toContain('infeasible:O3;does_not_fit');
   });
 });

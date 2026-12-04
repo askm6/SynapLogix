@@ -23,6 +23,7 @@ from app.api.schemas import (
     ErrorDetail,
     FleetSnapshot,
     InfeasibleOrder,
+    FuelPriceStatus,
     InfeasibleReason,
     OptimizeRequest,
     OptimizeResponse,
@@ -34,6 +35,7 @@ from app.api.schemas import (
     RouteDetail,
     Stop,
 )
+from app.core.clock import now_mataro
 from app.db import scenarios
 from app.db.models import ConfiguracionFlota, Ejecucion, Escenario, Ruta
 from app.db.session import get_session
@@ -53,6 +55,11 @@ def _iso(moment: datetime) -> str:
 def _number(value: Decimal | None) -> float:
     """A stored indicator as a number (only read for finished runs, where every indicator is filled)."""
     return float(value) if value is not None else 0.0
+
+
+def _optional(value: Decimal | None) -> float | None:
+    """A figure that runs made before fuel costs (migration 0007) do not have."""
+    return float(value) if value is not None else None
 
 
 def _not_found(message: str, field: str | None) -> HTTPException:
@@ -90,8 +97,9 @@ def optimize(request: OptimizeRequest, session: SessionDep) -> OptimizeResponse:
     id_flota = parse_fleet_id(request.fleet_id)
     if id_flota is None or session.get(ConfiguracionFlota, id_flota) is None:
         raise _not_found(f"Unknown fleet {request.fleet_id}", "fleet_id")
+    # Its creation time, in Mataró, is also the moment it plans from: no truck leaves before it.
     row = Ejecucion(IdEscenario=request.scenario_id, IdFlota=id_flota, Algoritmo=request.algorithm,
-                    LimiteTiempoS=request.time_limit_s, Estado="queued")
+                    LimiteTiempoS=request.time_limit_s, Estado="queued", FechaCreacion=now_mataro())
     session.add(row)
     session.commit()
     runs.submit(row.IdEjecucion)
@@ -122,7 +130,7 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
             fleet_id=fleet_id(flota.IdFlota),
             capacity_units=flota.CapacidadUnidades,
             speed_kmh=float(flota.VelocidadKmh),
-            cost_per_km=float(flota.CostePorKm),
+            fuel_l_per_100km=float(flota.ConsumoLitros100Km),
             max_driving_hours=float(flota.HorasMaxConduccion) if flota.HorasMaxConduccion is not None else None,
         ),
         kpis=None,
@@ -155,12 +163,21 @@ def get_result(run_id: str, session: SessionDep) -> RunDetail:
         orders_served=row.PedidosServidos or 0,
         orders_infeasible=row.NumPedidosInviables or 0,
         lower_bound=row.CotaInferiorCamiones or 0,
+        fuel_l_per_100km=_optional(row.ConsumoLitros100Km),
+        fuel_litres=_optional(row.LitrosCombustible),
+        fuel_price_eur_l=_optional(row.PrecioGasoleo),
+        fuel_price_status=cast(FuelPriceStatus, row.OrigenPrecio) if row.OrigenPrecio else None,
+        revenue=_optional(row.Ingresos),
+        lost_revenue=_optional(row.IngresosPerdidos),
+        profit=_optional(row.Beneficio),
     )
     detail.routes = [
         RouteDetail(
             route_id=runs.route_id(name, r.NumeroCamion), run_id=name, truck_number=r.NumeroCamion,
             km=float(r.Km), duration_h=float(r.DuracionH), units=r.Unidades,
             load_factor=float(r.FactorCarga), departure_at=_iso(r.Salida), return_at=_iso(r.Regreso),
+            fuel_litres=_optional(r.LitrosCombustible), fuel_cost=_optional(r.CosteCombustible),
+            revenue=_optional(r.Ingresos),
         )
         for r in rutas
     ]

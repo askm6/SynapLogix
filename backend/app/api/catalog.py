@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.api import validation
 from app.api.schemas import Destination, ImportResult, Product
+from app.core.clock import now_mataro
 from app.db.models import Destino, DestinoImportado, Producto, ProductoImportado, Provincia
 from app.db.session import get_session
 
@@ -93,9 +94,10 @@ def _merge(session: Session, table: str, key: str, columns: list[str], rows: lis
     updates = ", ".join(f"t.{c} = s.{c}" for c in columns if c != key)
     session.execute(text(
         f"MERGE {table} AS t USING (SELECT * FROM OPENJSON(:rows) WITH ({with_clause})) AS s ON t.{key} = s.{key} "
-        f"WHEN MATCHED THEN UPDATE SET {updates}, t.FechaImportacion = SYSDATETIME() "
-        f"WHEN NOT MATCHED THEN INSERT ({', '.join(columns)}) VALUES ({', '.join('s.' + c for c in columns)});"
-    ), {"rows": json.dumps(rows, ensure_ascii=False)})
+        f"WHEN MATCHED THEN UPDATE SET {updates}, t.FechaImportacion = :now "
+        f"WHEN NOT MATCHED THEN INSERT ({', '.join(columns)}, FechaImportacion) "
+        f"VALUES ({', '.join('s.' + c for c in columns)}, :now);"
+    ), {"rows": json.dumps(rows, ensure_ascii=False), "now": now_mataro()})
 
 
 @router.post("/products/import", response_model=ImportResult, response_model_exclude_unset=True)

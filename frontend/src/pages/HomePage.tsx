@@ -2,6 +2,8 @@
 import { Link } from 'react-router';
 import { ArrowRight, Database, Play, Route as RouteIcon, Truck } from 'lucide-react';
 import { ButtonLink, Card, Empty, Notice, PageHeader, Spinner } from '@/components/ui';
+import { FleetFacts } from '@/features/fuel/FleetFacts';
+import { FuelPricesCard } from '@/features/fuel/FuelPricesCard';
 import { KpiGrid } from '@/features/results/KpiGrid';
 import { useCurrentFleet, useRun, useRuns, useScenarios } from '@/hooks/queries';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -83,32 +85,9 @@ export function HomePage() {
             )}
           </Card>
 
-          <Card title={t('home.currentFleet')}>
-            {fleet.data && (
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className="text-xs text-muted">{t('fleet.capacity')}</dt>
-                  <dd className="font-medium tabular-nums">{f.int(fleet.data.capacity_units)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">{t('fleet.speed')}</dt>
-                  <dd className="font-medium tabular-nums">{f.int(fleet.data.speed_kmh)} km/h</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">{t('fleet.cost')}</dt>
-                  <dd className="font-medium tabular-nums">{f.dec(fleet.data.cost_per_km)} €/km</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted">{t('fleet.maxHours')}</dt>
-                  <dd className="font-medium tabular-nums">
-                    {fleet.data.max_driving_hours == null
-                      ? t('fleet.noLimit')
-                      : f.hours(fleet.data.max_driving_hours)}
-                  </dd>
-                </div>
-              </dl>
-            )}
-          </Card>
+          <Card title={t('home.currentFleet')}>{fleet.data && <FleetFacts fleet={fleet.data} />}</Card>
+
+          <FuelPricesCard />
 
           <Card title={t('home.steps')}>
             <ol className="flex flex-col gap-1">

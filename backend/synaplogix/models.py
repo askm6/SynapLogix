@@ -74,6 +74,8 @@ def delivery_deadline(order: Order, products: dict[str, Product]) -> datetime:
     return datetime.combine(order_expiry_date(order, products), END_OF_DAY)
 
 
-def earliest_departure(order: Order, products: dict[str, Product]) -> datetime:
-    """Earliest time a truck carrying this order can leave Mataró: 08:00 on its ready date."""
-    return datetime.combine(order_ready_date(order, products), DEPARTURE_TIME)
+def earliest_departure(order: Order, products: dict[str, Product], not_before: datetime | None = None) -> datetime:
+    """Earliest time a truck carrying this order can leave Mataró: 08:00 on its ready date, and never before
+    `not_before` (the current time in Mataró when the plan is made; None plans on the dates alone)."""
+    ready = datetime.combine(order_ready_date(order, products), DEPARTURE_TIME)
+    return max(ready, not_before) if not_before is not None else ready

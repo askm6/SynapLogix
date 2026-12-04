@@ -70,9 +70,19 @@ digraph er {
       <TR><TD ALIGN="LEFT" PORT="id">IdFlota INT IDENTITY (PK)</TD></TR>
       <TR><TD ALIGN="LEFT">CapacidadUnidades INT &gt; 0</TD></TR>
       <TR><TD ALIGN="LEFT">VelocidadKmh DECIMAL(7,2) &gt; 0</TD></TR>
-      <TR><TD ALIGN="LEFT">CostePorKm DECIMAL(10,4) &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">ConsumoLitros100Km DECIMAL(5,2) 0–100</TD></TR>
       <TR><TD ALIGN="LEFT">HorasMaxConduccion DECIMAL(5,2) NULL &gt; 0</TD></TR>
       <TR><TD ALIGN="LEFT">FechaCreacion DATETIME = GETDATE()</TD></TR>
+    </TABLE>>];
+
+  PreciosCombustible [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PreciosCombustible</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdLectura INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Municipio NVARCHAR(100)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaFuente, FechaLectura DATETIME2(0)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumEstaciones INT</TD></TR>
+      <TR><TD ALIGN="LEFT">Precios NVARCHAR(MAX) (JSON)</TD></TR>
     </TABLE>>];
 
   ProductosImportados [label=<
@@ -135,6 +145,8 @@ digraph er {
       <TR><TD ALIGN="LEFT">Algoritmo, Estado, Mensaje VARCHAR</TD></TR>
       <TR><TD ALIGN="LEFT">LimiteTiempoS INT · Progreso 0–1</TD></TR>
       <TR><TD ALIGN="LEFT">NumCamiones, KmTotales, CosteTotal, …</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioGasoleo, LitrosCombustible, …</TD></TR>
+      <TR><TD ALIGN="LEFT">Ingresos, IngresosPerdidos, Beneficio</TD></TR>
       <TR><TD ALIGN="LEFT">ErroresValidacion NVARCHAR(MAX)</TD></TR>
       <TR><TD ALIGN="LEFT">FechaCreacion DATETIME2(0)</TD></TR>
     </TABLE>>];
@@ -148,6 +160,7 @@ digraph er {
       <TR><TD ALIGN="LEFT">Km, DuracionH DECIMAL</TD></TR>
       <TR><TD ALIGN="LEFT">Unidades INT · FactorCarga 0–1</TD></TR>
       <TR><TD ALIGN="LEFT">Salida, Regreso DATETIME2(0)</TD></TR>
+      <TR><TD ALIGN="LEFT">LitrosCombustible, CosteCombustible, Ingresos</TD></TR>
     </TABLE>>];
 
   Paradas [label=<
@@ -185,6 +198,6 @@ digraph er {
 
   { rank=same; Provincias; Clientes; }
   { rank=same; Destinos; Productos; }
-  { rank=same; ProductosImportados; DestinosImportados; }
+  { rank=same; ProductosImportados; DestinosImportados; PreciosCombustible; }
   { rank=same; LineasPedido; Ejecuciones; }
 }

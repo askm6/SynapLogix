@@ -36,4 +36,7 @@ export const httpApi: Api = {
     get: (runId) => http.get(`/results/${encodeURIComponent(runId)}`, schema.runDetailSchema),
     remove: (runId) => http.delete(`/results/${encodeURIComponent(runId)}`),
   },
+  fuel: {
+    prices: () => http.get('/fuel-prices', schema.fuelPricesSchema),
+  },
 };

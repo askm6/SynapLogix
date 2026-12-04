@@ -5,6 +5,7 @@
 import type {
   Destination,
   FleetConfig,
+  FuelPrices,
   GenerateScenarioRequest,
   ImportResult,
   Order,
@@ -73,6 +74,11 @@ export interface ResultsService {
   remove(runId: string): Promise<void>;
 }
 
+export interface FuelService {
+  /** GET /fuel-prices: the fuel prices of Mataró now. */
+  prices(): Promise<FuelPrices>;
+}
+
 export interface Api {
   products: ProductsService;
   destinations: DestinationsService;
@@ -81,4 +87,5 @@ export interface Api {
   fleet: FleetService;
   optimize: OptimizeService;
   results: ResultsService;
+  fuel: FuelService;
 }

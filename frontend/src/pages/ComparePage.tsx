@@ -34,7 +34,31 @@ interface Metric {
 const METRICS: Metric[] = [
   { key: 'kpi.trucks', value: (d) => d.run.n_trucks, format: (f, x) => f.int(x), better: 'min' },
   { key: 'kpi.km', value: (d) => d.run.total_km, format: (f, x) => f.km(x), better: 'min' },
+  {
+    key: 'kpi.fuel',
+    value: (d) => d.kpis?.fuel_litres ?? null,
+    format: (f, x) => f.litres(x),
+    better: 'min',
+  },
   { key: 'kpi.cost', value: (d) => d.run.total_cost, format: (f, x) => f.eur(x), better: 'min' },
+  {
+    key: 'kpi.revenue',
+    value: (d) => d.kpis?.revenue ?? null,
+    format: (f, x) => f.eur(x),
+    better: 'max',
+  },
+  {
+    key: 'kpi.profit',
+    value: (d) => d.kpis?.profit ?? null,
+    format: (f, x) => f.eur(x),
+    better: 'max',
+  },
+  {
+    key: 'cmp.lostRevenue',
+    value: (d) => d.kpis?.lost_revenue ?? null,
+    format: (f, x) => f.eur(x),
+    better: 'min',
+  },
   {
     key: 'kpi.hours',
     value: (d) => d.kpis?.total_hours ?? null,
@@ -73,9 +97,21 @@ const METRICS: Metric[] = [
   },
   { key: 'kpi.time', value: (d) => d.run.computation_time_s, format: (f, x) => f.seconds(x), better: 'min' },
   { key: 'cmp.capacity', value: (d) => d.fleet.capacity_units, format: (f, x) => f.int(x), better: null },
+  {
+    key: 'fleet.consumption',
+    value: (d) => d.fleet.fuel_l_per_100km,
+    format: (f, x) => `${f.dec(x)} L/100 km`,
+    better: null,
+  },
+  {
+    key: 'fuel.diesel',
+    value: (d) => d.kpis?.fuel_price_eur_l ?? null,
+    format: (f, x) => f.perLitre(x),
+    better: null,
+  },
 ];
 
-const CHARTS: MessageKey[] = ['kpi.trucks', 'kpi.km', 'kpi.cost'];
+const CHARTS: MessageKey[] = ['kpi.trucks', 'kpi.km', 'kpi.cost', 'kpi.profit'];
 
 export function ComparePage() {
   const { t, f } = useI18n();
@@ -269,7 +305,7 @@ export function ComparePage() {
             </Card>
 
             {loaded.length >= 2 && (
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2">
                 {chartData.map(({ key, rows }) => (
                   <Card key={key} title={t(key)}>
                     <div className="h-48">

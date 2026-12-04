@@ -15,6 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { MataroStatus } from '@/features/fuel/MataroStatus';
 import { Badge, cx } from '@/components/ui';
 import { useI18n, type MessageKey } from '@/i18n';
 import { resetDemoData, USE_MOCKS } from '@/services';
@@ -90,6 +91,7 @@ export function Layout() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 xl:ml-0">
+            <MataroStatus />
             {USE_MOCKS && (
               <>
                 <span title={t('topbar.mockHint')} className="hidden lg:inline-flex">
