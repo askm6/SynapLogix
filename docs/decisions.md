@@ -166,7 +166,8 @@ Status: accepted input alternatives verified; implementation approach pending.
 - **Acceptance example:** a run requested at 12:30 on 4 December 2026 has no departure before
   2026-12-04T12:30, and an order whose expiry date is 1 December is reported as `would_expire`.
 - **Affected implementation:** `backend/app/core/clock.py`, `backend/synaplogix/models.py`
-  (`earliest_departure`), `backend/app/optim/runs.py`, `frontend/src/lib/clock.ts`, the mock service.
+  (`earliest_departure`), `backend/app/optim/runs.py`, `frontend/src/lib/clock.ts`, the mock service, and
+  migration `0008_mataro_time_defaults` (the dates SQL Server fills in are Mataró time too).
 - **Confirmation date:** 2026-12-04.
 
 ### DEC-12 — Costs, sales and profit
@@ -177,7 +178,7 @@ Status: accepted input alternatives verified; implementation approach pending.
   100 km (32 L/100 km by default: the average of a refrigerated articulated truck in long-haul transport,
   cooling unit included), at the average price of diesel (Gasóleo A) at the stations of Mataró, where the
   trucks refuel, read from the official service of the Ministry for the Ecological Transition (Geoportal de
-  Gasolineras). A run keeps the price of the moment it starts. Its sales are those of the orders it serves
+  Gasolineras, `energia.serviciosmin.gob.es`). A run keeps the price of the moment it starts. Its sales are those of the orders it serves
   (quantity x sale price of each line), its profit the sales minus the diesel, and its lost sales those of the
   orders no truck can serve. When the Ministry's service is unavailable, the last saved prices are used,
   marked as such; before any reading, a reference price (1.45 EUR/L).

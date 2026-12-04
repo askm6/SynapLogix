@@ -152,7 +152,19 @@ class FuelPriceService:
             return self._fallback()
 
     def _fetch(self, now: datetime) -> FuelReading:
-        base, settings = self.settings.fuel_prices_url.rstrip("/"), self.settings
+        """Reads the service at its address, or at its previous one if that fails."""
+        settings = self.settings
+        bases = [settings.fuel_prices_url, settings.fuel_prices_fallback_url]
+        errors: list[str] = []
+        for base in (b.rstrip("/") for b in bases if b):
+            try:
+                return self._fetch_from(base, now)
+            except Exception as error:  # noqa: BLE001 - try the next address, report them all
+                errors.append(f"{base}: {error}")
+        raise RuntimeError("; ".join(errors))
+
+    def _fetch_from(self, base: str, now: datetime) -> FuelReading:
+        settings = self.settings
         if self._municipality_id is None:
             self._municipality_id = settings.fuel_municipality_id or self._find_municipality(base)
         payload = _get_json(f"{base}/EstacionesTerrestres/FiltroMunicipio/{self._municipality_id}")

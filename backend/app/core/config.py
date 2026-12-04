@@ -26,7 +26,10 @@ class Settings(BaseSettings):
 
     # Fuel prices of Mataró (the depot, where the trucks refuel): the official REST service of the Ministry for
     # the Ecological Transition (Geoportal de Gasolineras), read at most every fuel_refresh_minutes.
-    fuel_prices_url: str = (
+    # The service moved from sedeaplicaciones.minetur.gob.es (answering 503 since December 2026) to
+    # energia.serviciosmin.gob.es; the old address is still tried if the new one fails.
+    fuel_prices_url: str = "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes"
+    fuel_prices_fallback_url: str | None = (
         "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes"
     )
     fuel_province_id: str = "08"  # Barcelona
