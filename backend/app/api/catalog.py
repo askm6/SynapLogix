@@ -14,9 +14,10 @@ The catalog is the class catalog of BDIADelivery plus the imported rows (migrati
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -24,31 +25,57 @@ from app.api import validation
 from app.api.schemas import Destination, ImportResult, Product
 from app.core.clock import now_mataro
 from app.db.models import Destino, DestinoImportado, Producto, ProductoImportado, Provincia
-from app.db.session import get_session
+from app.db.session import SessionDep
 
 router = APIRouter(tags=["catalog"])
-SessionDep = Annotated[Session, Depends(get_session)]
 RowsBody = Annotated[list[dict[str, Any]], Body(description="The file's rows, in file order")]
 
 # The depot of IA DELIVERY SL, start and end of every route (not part of the class database).
 DEPOT = Destination(destination_id="D000", name="Mataró (depósito)", latitude=41.5381, longitude=2.4447)
 
 
+def _product(id_: str, name: str, price: Decimal, manufacturing: int, shelf_life: int) -> Product:
+    # Rows of the database, whose constraints already hold the contract's rules: built without validating
+    # again, three times faster for the 10,000 class products.
+    return Product.model_construct(product_id=id_, name=name, sale_price=float(price),
+                                   manufacturing_days=manufacturing, shelf_life_days=shelf_life)
+
+
+PRODUCT_COLUMNS = ("Nombre", "PrecioVenta", "TiempoFabricacionMedioDias", "CaducidadDias")
+
+
 def catalog_products(session: Session) -> list[Product]:
     """Class products (unless an imported row replaces them), then the imported ones."""
     imported = {
-        p.IdProducto: Product(product_id=p.IdProducto, name=p.Nombre, sale_price=float(p.PrecioVenta),
-                              manufacturing_days=p.TiempoFabricacionMedioDias, shelf_life_days=p.CaducidadDias)
-        for p in session.execute(select(ProductoImportado).order_by(ProductoImportado.IdProducto)).scalars()
+        id_: _product(id_, *rest)
+        for id_, *rest in session.execute(
+            select(ProductoImportado.IdProducto, *(getattr(ProductoImportado, c) for c in PRODUCT_COLUMNS))
+            .order_by(ProductoImportado.IdProducto)
+        )
     }
     result = []
-    for p in session.execute(select(Producto).order_by(Producto.IdProducto)).scalars():
-        id_ = str(p.IdProducto)
-        result.append(imported.pop(id_) if id_ in imported else Product(
-            product_id=id_, name=p.Nombre, sale_price=float(p.PrecioVenta),
-            manufacturing_days=p.TiempoFabricacionMedioDias, shelf_life_days=p.CaducidadDias,
-        ))
+    for number, *rest in session.execute(
+        select(Producto.IdProducto, *(getattr(Producto, c) for c in PRODUCT_COLUMNS)).order_by(Producto.IdProducto)
+    ):
+        id_ = str(number)
+        result.append(imported.pop(id_) if id_ in imported else _product(id_, *rest))
     return result + list(imported.values())
+
+
+def catalog_product_ids(session: Session) -> list[str]:
+    """The identifiers of catalog_products(), in the same order, without building the products."""
+    class_ids = [str(i) for i in session.scalars(select(Producto.IdProducto).order_by(Producto.IdProducto))]
+    known = set(class_ids)
+    imported = session.scalars(select(ProductoImportado.IdProducto).order_by(ProductoImportado.IdProducto))
+    return class_ids + [i for i in imported if i not in known]
+
+
+def catalog_destination_ids(session: Session) -> list[str]:
+    """The identifiers of catalog_destinations(), in the same order (the depot first)."""
+    class_ids = [str(i) for i in session.scalars(select(Destino.IdDestino).order_by(Destino.IdDestino))]
+    known = set(class_ids) | {DEPOT.destination_id}
+    imported = session.scalars(select(DestinoImportado.IdDestino).order_by(DestinoImportado.IdDestino))
+    return [DEPOT.destination_id] + class_ids + [i for i in imported if i not in known]
 
 
 def catalog_destinations(session: Session) -> list[Destination]:

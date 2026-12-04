@@ -104,6 +104,32 @@ def test_live_then_stale_then_reference(monkeypatch: pytest.MonkeyPatch, saved_r
 
 
 @db
+def test_a_reading_is_saved_only_when_the_prices_change(monkeypatch: pytest.MonkeyPatch, saved_readings: None):
+    # The ministry dates each answer with the time of the request: the same prices come with a new "Fecha".
+    cheaper = json.loads(json.dumps(MINISTRY).replace('"1,459"', '"1,449"'))
+    answers = [MINISTRY | {"Fecha": "04/12/2026 12:10:05"}, MINISTRY | {"Fecha": "04/12/2026 12:25:05"},
+               cheaper | {"Fecha": "04/12/2026 12:40:05"}]
+
+    def ministry(url: str) -> Any:
+        return MUNICIPALITIES if "MunicipiosPorProvincia" in url else answers.pop(0)
+
+    monkeypatch.setattr(module, "_get_json", ministry)
+    service = FuelPriceService(Settings(fuel_refresh_minutes=0))  # every call reads the ministry
+    query = "SELECT FechaFuente, FechaLectura, Precios FROM PreciosCombustible WHERE IdLectura > :last ORDER BY IdLectura"
+    with get_engine().connect() as connection:
+        last = connection.execute(text("SELECT ISNULL(MAX(IdLectura), 0) FROM PreciosCombustible")).scalar_one()
+    first, same, changed = service.current(), service.current(), service.current()
+    with get_engine().connect() as connection:
+        rows = connection.execute(text(query), {"last": last}).all()
+    assert len(rows) == 2, "the unchanged reading adds no row"
+    assert rows[0].FechaFuente == datetime(2026, 12, 4, 12, 10, 5), "the first reading with these prices"
+    # datetime2(0) rounds to the second.
+    assert abs((rows[0].FechaLectura - same.read_at).total_seconds()) <= 1, "read again, unchanged"
+    assert changed.diesel == 1.436 and rows[1].FechaFuente == datetime(2026, 12, 4, 12, 40, 5)
+    assert first.diesel == same.diesel == 1.439
+
+
+@db
 def test_get_fuel_prices(monkeypatch: pytest.MonkeyPatch, saved_readings: None):
     monkeypatch.setattr(module, "_get_json", FakeMinistry())
     monkeypatch.setattr(module, "fuel_prices", FuelPriceService(Settings()))

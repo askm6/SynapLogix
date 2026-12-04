@@ -63,6 +63,12 @@ def test_a_generated_scenario_follows_the_rules_of_the_core_generator(client: Te
     orders, lines = orders_and_lines(client, summary["scenario_id"])
     assert len(orders) == 50 and len(lines) == summary["n_lines"]
     assert sum(line["quantity"] for line in lines) == summary["total_units"]
+    # The totals stored with the scenario (migration 0009) are those of its rows, here and in the list.
+    listed = next(s for s in client.get("/scenarios").json() if s["scenario_id"] == summary["scenario_id"])
+    assert listed == summary
+    for order in orders:
+        own = [line["quantity"] for line in lines if line["order_id"] == order["order_id"]]
+        assert (order["n_lines"], order["units"]) == (len(own), sum(own))
     assert [o["order_id"] for o in orders] == [f"ORD{i:04d}" for i in range(1, 51)]
     today = now_mataro().date()  # dated today in Mataró or the day before
     assert {o["order_date"] for o in orders} <= {today.isoformat(), (today - timedelta(days=1)).isoformat()}

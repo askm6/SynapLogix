@@ -8,9 +8,9 @@ import type {
   FuelPrices,
   GenerateScenarioRequest,
   ImportResult,
-  Order,
   OrderLine,
   OrdersImportRequest,
+  OrderSummary,
   OptimizeRequest,
   OptimizeResponse,
   Product,
@@ -34,8 +34,8 @@ export interface DestinationsService {
 }
 
 export interface OrdersService {
-  /** GET /orders?scenario_id= */
-  list(scenarioId: string): Promise<Order[]>;
+  /** GET /orders?scenario_id=: the orders, each with its number of lines and units. */
+  list(scenarioId: string): Promise<OrderSummary[]>;
   /** GET /orders/lines?scenario_id= */
   lines(scenarioId: string): Promise<OrderLine[]>;
   /** POST /orders/import: creates a "real" scenario with the imported orders and lines. */

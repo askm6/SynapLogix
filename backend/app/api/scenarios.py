@@ -17,20 +17,19 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import validation
-from app.api.catalog import catalog_destinations, catalog_products
-from app.api.schemas import ErrorDetail, Order, OrderLine, OrdersImportResult, RowError, ScenarioSummary, ScenarioType
+from app.api.catalog import DEPOT, catalog_destination_ids, catalog_product_ids
+from app.api.schemas import ErrorDetail, OrderLine, OrdersImportResult, OrderSummary, RowError, ScenarioSummary, ScenarioType
 from app.db import scenarios as data
 from app.db.models import Ejecucion, Escenario
-from app.db.session import get_session
+from app.db.session import SessionDep
 
 router = APIRouter(tags=["scenarios"])
-SessionDep = Annotated[Session, Depends(get_session)]
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": dict[str, ErrorDetail], "description": "Unknown scenario"}}
 
 
@@ -70,8 +69,7 @@ def require(session: Session, scenario_id: str) -> Escenario:
     return scenario
 
 
-def summary(scenario: Escenario, totals: data.Totals | None) -> ScenarioSummary:
-    totals = totals or data.Totals(0, 0, 0)
+def summary(scenario: Escenario, totals: data.Totals) -> ScenarioSummary:
     return ScenarioSummary(
         scenario_id=scenario.IdEscenario,
         name=scenario.Nombre,
@@ -87,11 +85,11 @@ def summary(scenario: Escenario, totals: data.Totals | None) -> ScenarioSummary:
 @router.get("/scenarios", response_model=list[ScenarioSummary])
 def list_scenarios(session: SessionDep) -> list[ScenarioSummary]:
     """Every scenario with its counts, newest first (the class scenario, the oldest, last)."""
-    totals = data.totals(session)
     rows = session.execute(
         select(Escenario).order_by(Escenario.FechaCreacion.desc(), Escenario.IdEscenario.desc())
-    ).scalars()
-    return [summary(s, totals.get(s.IdEscenario)) for s in rows]
+    ).scalars().all()
+    class_totals = data.class_totals(session) if any(s.Origen == "class" for s in rows) else data.Totals(0, 0, 0)
+    return [summary(s, data.totals(s, class_totals)) for s in rows]
 
 
 @router.post("/scenarios/generate", response_model=ScenarioSummary, status_code=201)
@@ -99,21 +97,20 @@ def generate_scenario(request: GenerateScenarioRequest, session: SessionDep) -> 
     """Creates a reproducible training scenario (RF-05): the same parameters and seed give the same orders."""
     scenario = data.generate(
         session, request.name, request.n_orders, request.mean_lines, request.max_units, request.seed,
-        [p.product_id for p in catalog_products(session)],
-        [d.destination_id for d in catalog_destinations(session)],
+        catalog_product_ids(session), catalog_destination_ids(session),
     )
     session.commit()
-    return summary(scenario, data.totals(session).get(scenario.IdEscenario))
+    return summary(scenario, data.totals(scenario, data.Totals(0, 0, 0)))
 
 
 @router.post("/orders/import", response_model=OrdersImportResult, response_model_exclude_unset=True)
 def import_orders(request: OrdersImportRequest, session: SessionDep) -> OrdersImportResult:
     """Creates a scenario with the imported orders and lines (RF-03). Orders must go to known destinations
     (not the depot) and lines must name an order of the file and a known product; every order needs a line."""
-    destination_ids = {d.destination_id for d in catalog_destinations(session)} - {"D000"}
+    destination_ids = set(catalog_destination_ids(session)) - {DEPOT.destination_id}
     orders = validation.orders(request.orders, destination_ids)
     order_ids = {str(o.get("order_id", "")).strip() for o in request.orders if isinstance(o, dict)}
-    lines = validation.order_lines(request.order_lines, order_ids, {p.product_id for p in catalog_products(session)})
+    lines = validation.order_lines(request.order_lines, order_ids, set(catalog_product_ids(session)))
     errors = orders.errors + lines.errors
     with_lines = {line["order_id"] for line in lines.valid}
     errors += [{"row": o["_row"], "field": "order_id", "code": "empty", "value": o["order_id"]}
@@ -135,7 +132,7 @@ def import_orders(request: OrdersImportRequest, session: SessionDep) -> OrdersIm
     )
     session.commit()
     return OrdersImportResult(dataset="orders", imported=len(orders.valid), errors=[],
-                              scenario=summary(scenario, data.totals(session).get(scenario.IdEscenario)))
+                              scenario=summary(scenario, data.totals(scenario, data.Totals(0, 0, 0))))
 
 
 @router.delete("/scenarios/{scenario_id}", status_code=204, responses=NOT_FOUND)
@@ -162,12 +159,15 @@ def _json(rows: list[dict[str, object]]) -> Response:
     return Response(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
-@router.get("/orders", response_model=list[Order], responses=NOT_FOUND)
+@router.get("/orders", response_model=list[OrderSummary], responses=NOT_FOUND)
 def list_orders(session: SessionDep, scenario_id: Annotated[str, Query()]) -> Response:
+    """The orders of a scenario, in its order, each with its number of lines and units."""
     scenario = require(session, scenario_id)
+    totals = data.order_totals(session, scenario)
     return _json([
         {"order_id": o.order_id, "scenario_id": scenario_id, "order_date": o.order_date.isoformat(),
-         "customer_id": o.customer_id, "destination_id": o.destination_id}
+         "customer_id": o.customer_id, "destination_id": o.destination_id,
+         "n_lines": totals.get(o.order_id, (0, 0))[0], "units": totals.get(o.order_id, (0, 0))[1]}
         for o in data.orders(session, scenario)
     ])
 

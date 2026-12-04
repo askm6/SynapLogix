@@ -23,7 +23,6 @@ import json
 import logging
 import threading
 import time
-from collections import defaultdict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -47,7 +46,7 @@ from app.db.session import get_engine
 from app.optim.ortools_vrp import solve_ortools
 from app.services.fuel_prices import fuel_prices
 from synaplogix.data import DEPOT
-from synaplogix.models import Destination, Fleet, Order, OrderLine, Product
+from synaplogix.models import Destination, Fleet, Order, Product
 from synaplogix.routing import (
     DOES_NOT_FIT,
     Instance,
@@ -106,14 +105,12 @@ def load_problem(session: Session, scenario_id: str, fleet: ConfiguracionFlota, 
     scenario = scenarios.get(session, scenario_id)
     if scenario is None:
         raise ValueError(f"Unknown scenario {scenario_id}")
-    lines: dict[str, list[OrderLine]] = defaultdict(list)
-    for line in scenarios.lines(session, scenario):
-        lines[line.order_id].append(OrderLine(product=line.product_id, quantity=line.quantity))
+    lines = scenarios.lines_by_order(session, scenario)
     orders = [
         Order(id=o.order_id, order_date=o.order_date, customer=o.customer_id, destination=o.destination_id,
               lines=lines[o.order_id])
         for o in scenarios.orders(session, scenario)
-        if lines[o.order_id]
+        if lines.get(o.order_id)
     ]
     # The catalog of the API (class plus imported rows), read whole: it is small, and an IN list would
     # exceed SQL Server's 2,100 parameters.

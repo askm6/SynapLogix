@@ -19,6 +19,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     Numeric,
     SmallInteger,
@@ -159,8 +160,13 @@ SECONDS = DATETIME2(precision=0)
 
 
 class Escenario(Base):
-    """A scenario (migration 0004): the class orders (BDIA, origin "class") or a generated one (GEN0001, ...,
-    origin "generated", with its parameters and seed). Deleting one deletes its orders and its runs."""
+    """A scenario (migration 0004): the class orders (BDIA, origin "class"), a generated one (GEN0001, ...,
+    origin "generated", with its parameters and seed) or an imported one (IMP0001, ..., origin "imported").
+    Deleting one deletes its orders and its runs.
+
+    A scenario never changes once created, so its totals are written then (migration 0009): NumPedidos (for a
+    generated scenario, also the parameter of the generator), NumLineas and TotalUnidades. They stay NULL for
+    BDIA, whose totals are counted from the class tables."""
 
     __tablename__ = "Escenarios"
     __table_args__ = (
@@ -181,6 +187,8 @@ class Escenario(Base):
     MediaLineas: Mapped[int | None] = mapped_column(Integer)
     MaxUnidades: Mapped[int | None] = mapped_column(Integer)
     FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=MATARO_NOW)
+    NumLineas: Mapped[int | None] = mapped_column(Integer)
+    TotalUnidades: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class PedidoEscenario(Base):
@@ -276,6 +284,8 @@ class Ejecucion(Base):
         CheckConstraint(
             "Mensaje IS NULL OR Mensaje IN ('fallback_reference', 'approximate_distances')", name="CK_Ejecuciones_Mensaje"
         ),
+        # The runs of a scenario: the cascade when it is deleted, and the check for runs in progress (migration 0009).
+        Index("IX_Ejecuciones_Escenario", "IdEscenario", "Estado"),
     )
 
     IdEjecucion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -383,16 +393,20 @@ class PedidoInviable(Base):
 
 
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
+
+
 class PrecioCombustible(Base):
-    """One publication of the fuel prices of Mataró read from the ministry's service (migration 0007): the
-    average, minimum and maximum of each fuel over the municipality's stations, as JSON."""
+    """The fuel prices of Mataró read from the ministry's service (migration 0007): the average, minimum and
+    maximum of each fuel over the municipality's stations, as JSON. A new row is saved only when the prices
+    change (migration 0009): FechaFuente is the ministry's time of the first reading with these prices, and
+    FechaLectura the last time the API read them unchanged."""
 
     __tablename__ = "PreciosCombustible"
 
     IdLectura: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     Municipio: Mapped[str] = mapped_column(Unicode(100))
-    FechaFuente: Mapped[datetime | None] = mapped_column(SECONDS)  # publication time of the ministry
-    FechaLectura: Mapped[datetime] = mapped_column(SECONDS)  # last time the API read it
+    FechaFuente: Mapped[datetime | None] = mapped_column(SECONDS)  # ministry's time of the first such reading
+    FechaLectura: Mapped[datetime] = mapped_column(SECONDS)  # last time the API read these prices
     NumEstaciones: Mapped[int] = mapped_column(Integer)
     Precios: Mapped[str] = mapped_column(UnicodeText)
 

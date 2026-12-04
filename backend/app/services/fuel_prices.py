@@ -6,7 +6,9 @@ needs no key. The service lists the stations of a municipality with the price of
 averages each fuel over Mataró's stations. The trucks run on diesel ("Gasóleo A"), whose average price makes
 the cost per km of the fleet: fuel_l_per_100km / 100 x price.
 
-Readings are cached for fuel_refresh_minutes and every new one is saved (PreciosCombustible), so:
+Readings are cached for fuel_refresh_minutes, and saved (PreciosCombustible) when the prices change: the
+service dates each answer with the time of the request, so an unchanged reading only updates the time the
+last saved prices were read. So:
 - live: read from the service within the refresh interval;
 - stale: the service could not be read (it is sometimes down for maintenance); the last saved reading is used,
   with its own time, and the service is tried again after RETRY_AFTER;
@@ -183,19 +185,23 @@ class FuelPriceService:
         raise RuntimeError(f"{self.settings.fuel_municipality} is not in province {self.settings.fuel_province_id}")
 
     def _save(self, reading: FuelReading) -> None:
-        """Keeps every new publication of the ministry (one row per source time), for outages and history."""
+        """Keeps every change of the prices, for outages and history: a new row when they differ from the last
+        saved ones; otherwise only the time that row was last read (migration 0009)."""
         try:
+            prices = json.dumps([asdict(f) for f in reading.fuels], ensure_ascii=False)
+            read_at = reading.read_at or now_mataro()
             with Session(get_engine()) as session:
                 last = session.scalars(
                     select(PrecioCombustible).order_by(PrecioCombustible.IdLectura.desc()).limit(1)
                 ).first()
-                if last is not None and last.FechaFuente == reading.source_time:
-                    last.FechaLectura = reading.read_at or now_mataro()
+                if last is not None and (last.Municipio, last.NumEstaciones, last.Precios) == (
+                    reading.municipality, reading.stations, prices
+                ):
+                    last.FechaLectura = read_at
                 else:
                     session.add(PrecioCombustible(
-                        Municipio=reading.municipality, FechaFuente=reading.source_time,
-                        FechaLectura=reading.read_at or now_mataro(), NumEstaciones=reading.stations,
-                        Precios=json.dumps([asdict(f) for f in reading.fuels], ensure_ascii=False),
+                        Municipio=reading.municipality, FechaFuente=reading.source_time, FechaLectura=read_at,
+                        NumEstaciones=reading.stations, Precios=prices,
                     ))
                 session.commit()
         except Exception as error:  # noqa: BLE001 - prices are still served when they cannot be saved

@@ -69,7 +69,18 @@ def test_orders_of_the_scenario(client: TestClient):
         "order_date": "2026-11-25",
         "customer_id": "151",
         "destination_id": "354",
+        "n_lines": 133,
+        "units": 6_001,
     }
+    # Each order's totals match its lines, and add up to the scenario's.
+    lines = client.get("/orders/lines", params={"scenario_id": "BDIA"}).json()
+    totals: dict[str, list[int]] = {}
+    for line in lines:
+        total = totals.setdefault(line["order_id"], [0, 0])
+        total[0] += 1
+        total[1] += line["quantity"]
+    assert {o["order_id"]: [o["n_lines"], o["units"]] for o in orders} == totals
+    assert sum(o["n_lines"] for o in orders) == 17_689 and sum(o["units"] for o in orders) == 819_617
 
 
 @db

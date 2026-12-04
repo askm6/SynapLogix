@@ -11,7 +11,6 @@ import { Badge, Button, Card, Field, Input, Notice, PageHeader, Spinner, TableWr
 import { costPerKm } from '@/features/fuel/fuel';
 import { useCurrentFleet, useFleets, useFuelPrices, useSaveFleet } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
-import { useQueryClient } from '@tanstack/react-query';
 
 const TEST_FLEET = {
   capacity_units: 60_000,
@@ -39,7 +38,6 @@ type FormValues = z.infer<typeof schema>;
 
 export function FleetPage() {
   const { t, f } = useI18n();
-  const qc = useQueryClient();
   const current = useCurrentFleet();
   const fleets = useFleets();
   const save = useSaveFleet();
@@ -70,7 +68,6 @@ export function FleetPage() {
       fuel_l_per_100km: values.fuel_l_per_100km,
       max_driving_hours: values.limit ? values.max_driving_hours : null,
     });
-    await qc.invalidateQueries({ queryKey: ['fleet'] });
     setSaved(true);
   });
 

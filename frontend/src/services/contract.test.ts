@@ -16,8 +16,15 @@ describe('mock service follows the API contract', () => {
     schema.destinationsSchema.parse(await mockApi.destinations.list());
     const scenarios = schema.scenarioSummariesSchema.parse(await mockApi.scenarios.list());
     const s1 = scenarios[0].scenario_id;
-    schema.ordersSchema.parse(await mockApi.orders.list(s1));
-    schema.orderLinesSchema.parse(await mockApi.orders.lines(s1));
+    const orders = schema.ordersSchema.parse(await mockApi.orders.list(s1));
+    const lines = schema.orderLinesSchema.parse(await mockApi.orders.lines(s1));
+    // Each order's lines and units, as the server adds them up.
+    const first = lines.filter((l) => l.order_id === orders[0].order_id);
+    expect([orders[0].n_lines, orders[0].units]).toEqual([
+      first.length,
+      first.reduce((sum, l) => sum + l.quantity, 0),
+    ]);
+    expect(orders.reduce((sum, o) => sum + o.n_lines, 0)).toBe(lines.length);
     const fleet = schema.fleetConfigSchema.parse(await mockApi.fleet.current());
     schema.fleetsSchema.parse(await mockApi.fleet.list());
     schema.fuelPricesSchema.parse(await mockApi.fuel.prices());
@@ -39,6 +46,28 @@ describe('mock service follows the API contract', () => {
     // The cost is the diesel; the profit, sales minus diesel (as the backend).
     expect(detail.kpis!.profit).toBeCloseTo(detail.kpis!.revenue! - detail.run.total_cost, 1);
     schema.runsSchema.parse(await mockApi.results.list());
+  }, 30_000);
+
+  it('deletes the runs of a deleted scenario, as the database does', async () => {
+    const scenario = await mockApi.scenarios.generate({
+      name: 'Borrar',
+      n_orders: 5,
+      mean_lines: 2,
+      max_units: 50,
+      seed: 3,
+    });
+    const fleet = await mockApi.fleet.current();
+    const { run_id } = await mockApi.optimize.start({
+      scenario_id: scenario.scenario_id,
+      fleet_id: fleet.fleet_id,
+      algorithm: 'clarke_wright',
+      time_limit_s: 1,
+    });
+    for (let i = 0; i < 100 && (await mockApi.results.get(run_id)).status !== 'done'; i++)
+      await new Promise((r) => setTimeout(r, 100));
+    expect((await mockApi.results.list()).map((r) => r.run_id)).toContain(run_id);
+    await mockApi.scenarios.remove(scenario.scenario_id);
+    expect((await mockApi.results.list()).map((r) => r.run_id)).not.toContain(run_id);
   }, 30_000);
 });
 

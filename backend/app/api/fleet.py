@@ -11,19 +11,16 @@ the default: the average of a refrigerated articulated truck in long-haul transp
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from app.core.clock import now_mataro
 from app.db.models import ConfiguracionFlota
-from app.db.session import get_session
+from app.db.session import SessionDep
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
-SessionDep = Annotated[Session, Depends(get_session)]
 
 
 class FleetConfigIn(BaseModel):

@@ -53,9 +53,10 @@ export function OptimizePage() {
     setRunId(response.run_id);
   }
 
-  // A finished run appears in Results, Compare and Home: refresh the list once.
+  // A finished run appears in Results, Compare and Home: refresh the list once (only the list: the run's
+  // own detail has just been read).
   useEffect(() => {
-    if (status === 'done') void qc.invalidateQueries({ queryKey: keys.runs });
+    if (status === 'done') void qc.invalidateQueries({ queryKey: keys.runs, exact: true });
   }, [status, qc]);
 
   if (scenarios.isLoading || fleet.isLoading) return <Spinner label={t('common.loading')} />;

@@ -143,6 +143,7 @@ def test_an_imported_scenario_keeps_the_file_order_and_identifiers(client: TestC
     assert client.get("/scenarios").json()[0] == scenario
     orders = client.get("/orders", params={"scenario_id": scenario["scenario_id"]}).json()
     assert [o["order_id"] for o in orders] == ["A-2", "A-1"] and orders[0]["customer_id"] == "C001"
+    assert [(o["n_lines"], o["units"]) for o in orders] == [(2, 43), (1, 5)], "each order's lines and units"
     lines = client.get("/orders/lines", params={"scenario_id": scenario["scenario_id"]}).json()
     assert [(l["order_id"], l["line_number"], l["product_id"]) for l in lines] == [
         ("A-2", 1, "T-P1"), ("A-2", 2, "7"), ("A-1", 1, "T-P1")]
