@@ -1,7 +1,7 @@
 /** Compare screen (CU-07, RF-13): indicators of 2 to 4 saved runs side by side, with the first as reference. */
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Trash2, Trophy } from 'lucide-react';
 import {
   Badge,
@@ -138,6 +138,7 @@ export function ComparePage() {
         const metric = METRICS.find((m) => m.key === key)!;
         return {
           key,
+          metric,
           rows: loaded.map((d, i) => ({
             name: d.run.run_id,
             value: metric.value(d) ?? 0,
@@ -182,8 +183,8 @@ export function ComparePage() {
           </Empty>
         </Card>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-          <Card title={t('cmp.select')}>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <Card title={t('cmp.select')} className="xl:self-start">
             <p className="mb-3 text-xs text-muted">{t('cmp.selectHint')}</p>
             <ul className="flex flex-col gap-1">
               {runs.data?.map((r) => {
@@ -192,7 +193,7 @@ export function ComparePage() {
                   <li key={r.run_id} className="flex items-center gap-2">
                     <label
                       className={cx(
-                        'flex flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-hover',
+                        'flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-hover',
                         index >= 0 && 'bg-accent/10',
                       )}
                     >
@@ -200,11 +201,11 @@ export function ComparePage() {
                         type="checkbox"
                         checked={index >= 0}
                         onChange={() => toggle(r.run_id)}
-                        className=""
                       />
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium text-fg">
-                          {r.run_id} {index === 0 && <Badge tone="accent">ref.</Badge>}
+                        <span className="flex items-center gap-2 font-medium text-fg">
+                          <span className="truncate">{r.run_id}</span>
+                          {index === 0 && <Badge tone="accent">ref.</Badge>}
                         </span>
                         <span className="truncate text-xs text-muted">
                           {t(`algo.${r.algorithm}`)} · {r.n_trucks} {t('unit.trucks')} · {f.km(r.total_km)}
@@ -229,7 +230,7 @@ export function ComparePage() {
           </Card>
 
           <div className="flex min-w-0 flex-col gap-6">
-            <Card title={t('cmp.metric')}>
+            <Card title={t('cmp.indicators')}>
               {details.some((q) => q.isLoading) ? (
                 <Spinner label={t('common.loading')} />
               ) : loaded.length < 2 ? (
@@ -289,8 +290,7 @@ export function ComparePage() {
                                         : 'text-danger',
                                     )}
                                   >
-                                    {delta > 0 ? '+' : ''}
-                                    {f.pct(delta)} {t('cmp.vsRef')}
+                                    {f.change(delta)} {t('cmp.vsRef')}
                                   </div>
                                 )}
                               </td>
@@ -305,8 +305,8 @@ export function ComparePage() {
             </Card>
 
             {loaded.length >= 2 && (
-              <div className="grid gap-4 md:grid-cols-2">
-                {chartData.map(({ key, rows }) => (
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+                {chartData.map(({ key, metric, rows }) => (
                   <Card key={key} title={t(key)}>
                     <div className="h-48">
                       <ResponsiveContainer width="100%" height="100%">
@@ -322,8 +322,8 @@ export function ComparePage() {
                             tick={{ fill: 'var(--muted)', fontSize: 11 }}
                             axisLine={false}
                             tickLine={false}
-                            width={56}
-                            tickFormatter={(x: number) => f.int(x)}
+                            width={48}
+                            tickFormatter={(x: number) => f.compact(x)}
                           />
                           <Tooltip
                             cursor={{ fill: 'rgb(58 167 255 / 0.08)' }}
@@ -333,9 +333,14 @@ export function ComparePage() {
                               borderRadius: 12,
                               color: 'var(--fg)',
                             }}
-                            formatter={(x) => f.int(Number(x))}
+                            formatter={(x) => [metric.format(f, Number(x)), t(key)]}
                           />
-                          <Bar dataKey="value" radius={[6, 6, 0, 0]} fill="var(--accent)" />
+                          {/* Each run in its colour, the same as its dot in the table header. */}
+                          <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                            {rows.map((row) => (
+                              <Cell key={row.name} fill={row.color} />
+                            ))}
+                          </Bar>
                         </BarChart>
                       </ResponsiveContainer>
                     </div>

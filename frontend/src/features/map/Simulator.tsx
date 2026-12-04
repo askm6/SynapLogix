@@ -222,7 +222,7 @@ export function Simulator({
   const iso = new Date(uiTime).toISOString().slice(0, 19);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-3">
         <RouteMap
           timelines={timelines}
@@ -233,7 +233,7 @@ export function Simulator({
           clock={clock}
           height={mapHeight}
         />
-        <div className="flex flex-wrap items-center gap-3 rounded-full border border-glass-edge bg-glass-strong px-4 py-2 shadow-[inset_0_1px_0_var(--glass-highlight)]">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-glass-edge bg-glass-strong px-4 py-2.5 shadow-[inset_0_1px_0_var(--glass-highlight)]">
           <Button
             size="sm"
             variant="primary"

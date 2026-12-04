@@ -59,12 +59,19 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   danger: 'glass-subtle text-danger hover:bg-danger/10',
 };
 
-/** Classes of a pill button; shared by Button and ButtonLink so both look the same. */
+/**
+ * Classes of a pill button; shared by Button and ButtonLink so both look the same. The size sets the icon
+ * size too (16 px in regular buttons, 14 px in small ones), whatever size class the icon itself carries, so
+ * every button lines its icon up with its text the same way. A label too long for a phone wraps inside the
+ * pill (the height is a minimum) instead of spilling out of it.
+ */
 function buttonClass(variant: ButtonVariant, size: ButtonSize, className?: string) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-tight transition',
+    'inline-flex max-w-full items-center justify-center rounded-full text-center leading-tight font-medium tracking-tight transition',
     'active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
-    size === 'sm' ? 'h-8 px-3.5 text-[13px]' : 'h-11 px-5 text-[15px]',
+    size === 'sm'
+      ? 'min-h-8 gap-1.5 px-3.5 py-1 text-[13px] [&_svg]:size-3.5'
+      : 'min-h-11 gap-2 px-5 py-2 text-[15px] [&_svg]:size-4',
     BUTTON_VARIANTS[variant],
     className,
   );
@@ -266,9 +273,11 @@ export function Kpi({
 }) {
   return (
     <div className="glass flex min-w-0 flex-col gap-1.5 rounded-3xl px-5 py-4">
-      <div className="flex items-center gap-2 text-[13px] font-medium text-muted [&_svg]:shrink-0 [&_svg]:text-accent-ink">
+      {/* Long labels wrap instead of being cut ("Margen medio de caducidad" in a phone's half column); the
+          icon stays centred on the first line (14 px icon on an 18 px line). */}
+      <div className="flex items-start gap-2 text-[13px] leading-[18px] font-medium text-muted [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:shrink-0">
         {icon}
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 break-words">{label}</span>
       </div>
       <div className="text-[22px] leading-tight font-semibold tracking-tight tabular-nums whitespace-nowrap text-fg sm:text-[28px]">
         {value}
@@ -290,19 +299,24 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
+    // One row, as a segmented control: on a phone too narrow for every tab it scrolls sideways instead of
+    // wrapping into a second row inside the pill.
     <div
       role="tablist"
       aria-label={label}
-      className="glass-subtle inline-flex flex-wrap gap-1 rounded-full p-1"
+      className="glass-subtle inline-flex max-w-full gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none]"
     >
       {items.map((item) => (
         <button
           key={item.value}
           role="tab"
           aria-selected={value === item.value}
-          onClick={() => onChange(item.value)}
+          onClick={(e) => {
+            onChange(item.value);
+            e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }}
           className={cx(
-            'rounded-full px-4 py-1.5 text-[13px] font-medium transition',
+            'shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium whitespace-nowrap transition',
             value === item.value
               ? 'glass-strong text-fg'
               : 'border border-transparent text-muted hover:text-fg',
@@ -330,7 +344,7 @@ export function PageHeader({
         <h1 className="text-4xl font-semibold tracking-[-0.03em] text-fg md:text-5xl">{title}</h1>
         {subtitle && <p className="mt-2 text-lg leading-snug text-muted md:text-xl">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-end gap-2">{actions}</div>}
     </div>
   );
 }

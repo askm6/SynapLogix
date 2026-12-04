@@ -11,7 +11,7 @@ import { useFuelPrices } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
 import { fuelName, STATUS_TONE } from './fuel';
 
-export function FuelPricesCard() {
+export function FuelPricesCard({ className }: { className?: string }) {
   const { t, f, language } = useI18n();
   const fuel = useFuelPrices();
   const ref = useRef<HTMLDivElement>(null);
@@ -24,8 +24,9 @@ export function FuelPricesCard() {
 
   const data = fuel.data;
   return (
-    <div id="combustible" ref={ref} className="scroll-mt-28">
+    <div id="combustible" ref={ref} className={cx('scroll-mt-28', className)}>
       <Card
+        className="h-full"
         title={
           <span className="flex items-center gap-2">
             <Fuel className="size-4 text-accent-ink" aria-hidden />

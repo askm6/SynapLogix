@@ -192,7 +192,7 @@ export function ImportPanel() {
           ))}
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <FilePicker
             label={kind === 'orders' ? t('import.fileOrders') : t('import.file')}
             fileName={files.main?.name}
@@ -216,7 +216,7 @@ export function ImportPanel() {
         </div>
 
         {kind === 'orders' && (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
             <Field label={t('import.scenarioName')} htmlFor="imp-name">
               <Input id="imp-name" value={scenarioName} onChange={(e) => setScenarioName(e.target.value)} />
             </Field>

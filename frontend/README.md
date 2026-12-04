@@ -213,7 +213,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 ## Tests
 
 - **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`). `services/api/live.test.ts` runs the same client against the real backend when `VITE_LIVE_API` is set, and is skipped otherwise.
-- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalog and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error. All run against the dev server in mock mode.
+- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalog and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error; and `e2e/layout.spec.ts`, which opens every screen at 320, 375, 768, 1280 and 1536 px and fails if anything sticks out of the window or out of its box (card, pane, button or link). All run against the dev server in mock mode.
 
 ## Pending
 

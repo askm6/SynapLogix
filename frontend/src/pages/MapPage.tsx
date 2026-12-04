@@ -101,7 +101,12 @@ export function MapPage() {
         }
         actions={
           <>
-            {selectedTruck != null && <Badge tone="accent">{t('res.selected', { n: selectedTruck })}</Badge>}
+            {/* Level with the run selector, not stretched to the height of its label. */}
+            {selectedTruck != null && (
+              <span className="flex h-11 items-center">
+                <Badge tone="accent">{t('res.selected', { n: selectedTruck })}</Badge>
+              </span>
+            )}
             <Field label={t('res.run')} htmlFor="map-run">
               <Select
                 id="map-run"
@@ -120,11 +125,7 @@ export function MapPage() {
                 ))}
               </Select>
             </Field>
-            <ButtonLink
-              to={`/resultados/${runId}`}
-              className="self-end"
-              icon={<BarChart3 className="size-4" />}
-            >
+            <ButtonLink to={`/resultados/${runId}`} icon={<BarChart3 className="size-4" />}>
               {t('map.toResults')}
             </ButtonLink>
           </>

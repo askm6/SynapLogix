@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Save, Truck } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Save, Truck } from 'lucide-react';
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Spinner, TableWrap } from '@/components/ui';
 import { costPerKm } from '@/features/fuel/fuel';
 import { useCurrentFleet, useFleets, useFuelPrices, useSaveFleet } from '@/hooks/queries';
@@ -84,7 +84,7 @@ export function FleetPage() {
     <>
       <PageHeader title={t('fleet.title')} subtitle={t('fleet.subtitle')} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Card title={t('fleet.title')}>
+        <Card title={t('fleet.form')}>
           {current.isLoading ? (
             <Spinner label={t('common.loading')} />
           ) : (
@@ -105,7 +105,7 @@ export function FleetPage() {
                   {...register('capacity_units', num)}
                 />
               </Field>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
                 <Field label={t('fleet.speed')} error={err('speed_kmh')} htmlFor="speed">
                   <Input
                     id="speed"
@@ -146,7 +146,7 @@ export function FleetPage() {
                 <label className="flex items-start gap-3 text-sm">
                   <input
                     type="checkbox"
-                    className="mt-1 size-4"
+                    className="mt-0.5 size-4 shrink-0"
                     {...register('limit', { onChange: () => setSaved(false) })}
                   />
                   <span>
@@ -180,6 +180,7 @@ export function FleetPage() {
                 <Button
                   type="button"
                   variant="ghost"
+                  icon={<RotateCcw className="size-4" />}
                   onClick={() => {
                     reset(TEST_FLEET);
                     setSaved(false);
@@ -201,10 +202,10 @@ export function FleetPage() {
               <thead>
                 <tr>
                   <th>{t('data.col.id')}</th>
-                  <th className="text-right">{t('fleet.capacity')}</th>
-                  <th className="text-right">{t('fleet.speed')}</th>
-                  <th className="text-right">{t('fleet.consumption')}</th>
-                  <th className="text-right">{t('fleet.maxHours')}</th>
+                  <th className="text-right">{t('fleet.col.capacity')}</th>
+                  <th className="text-right">{t('fleet.col.speed')}</th>
+                  <th className="text-right">{t('fleet.col.consumption')}</th>
+                  <th className="text-right">{t('fleet.col.maxHours')}</th>
                 </tr>
               </thead>
               <tbody>

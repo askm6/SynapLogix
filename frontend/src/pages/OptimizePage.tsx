@@ -85,7 +85,7 @@ export function OptimizePage() {
         </Card>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <Card title={t('opt.title')}>
+          <Card title={t('opt.form')}>
             <div className="flex flex-col gap-6">
               <Field label={t('opt.scenario')} htmlFor="opt-scenario">
                 <Select
@@ -104,7 +104,7 @@ export function OptimizePage() {
 
               <fieldset className="flex flex-col gap-2" disabled={running}>
                 <legend className="mb-1.5 text-xs font-medium text-muted">{t('opt.algorithm')}</legend>
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
                   {ALGORITHMS.map((a) => (
                     <label
                       key={a}
@@ -120,7 +120,6 @@ export function OptimizePage() {
                           value={a}
                           checked={algorithm === a}
                           onChange={() => setAlgorithm(a)}
-                          className=""
                         />
                         {t(`algo.${a}`)}
                       </span>
