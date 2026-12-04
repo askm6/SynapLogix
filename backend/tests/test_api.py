@@ -40,7 +40,9 @@ def client() -> Iterator[TestClient]:
 
 
 def test_connection_url_uses_odbc_and_keeps_the_password_out_of_repr():
-    settings = Settings(_env_file=None, mssql_sa_password="S3cret!pw", db_name="BDIADelivery", mssql_port=1433)
+    # Every field given, so variables of the environment (DB_HOST=db in the Docker image) do not change it.
+    settings = Settings(_env_file=None, db_host="localhost", mssql_sa_password="S3cret!pw", db_name="BDIADelivery",
+                        mssql_port=1433, db_user="sa", db_odbc_driver="ODBC Driver 18 for SQL Server", database_url=None)
     prefix = "mssql+pyodbc:///?odbc_connect="
     assert settings.sqlalchemy_url.startswith(prefix)
     url = unquote_plus(settings.sqlalchemy_url.removeprefix(prefix))

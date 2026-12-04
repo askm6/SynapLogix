@@ -1,4 +1,4 @@
-"""Restore the class backup into the SQL Server container and mark the Alembic baseline as applied.
+"""Restore the class backup into the SQL Server container, mark the Alembic baseline and apply the migrations.
 
     python backend/scripts/restore_class_db.py            restore if BDIADelivery does not exist yet
     python backend/scripts/restore_class_db.py --replace  overwrite an existing BDIADelivery (its data is lost)
@@ -66,7 +66,8 @@ def main() -> None:
     wait_for_server()
     name = settings.db_name
     exists = sqlcmd(f"SELECT COUNT(*) FROM sys.databases WHERE name = N'{name}'") == "1"
-    if exists and not args.replace:
+    restored = not exists or args.replace
+    if not restored:
         print(f"{name} already exists; nothing restored (use --replace to overwrite it).")
     else:
         backup = f"/var/opt/mssql/backup/{BACKUP_NAME}"
@@ -78,10 +79,21 @@ def main() -> None:
         print(f"Restoring {BACKUP_NAME} as {name} ({len(files)} files)")
         sqlcmd(f"RESTORE DATABASE [{name}] FROM DISK = N'{backup}' WITH {moves}, REPLACE, RECOVERY, STATS = 25")
 
-    # The restored schema is revision 0001: record it, then apply the application migrations on top
-    # (ConfiguracionesFlota and the test fleet F001, ...).
-    subprocess.run([sys.executable, "-m", "alembic", "stamp", "0001_class_baseline"], cwd=BACKEND, check=True)
-    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, check=True)
+    # A freshly restored schema is revision 0001: record it, then apply the application migrations on top
+    # (ConfiguracionesFlota, runs, scenarios, ...). An existing database keeps its revision and is upgraded.
+    try:
+        if restored:
+            subprocess.run([sys.executable, "-m", "alembic", "stamp", "0001_class_baseline"], cwd=BACKEND, check=True)
+        subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, check=True)
+    except subprocess.CalledProcessError:
+        # Most often: no ODBC driver on this machine. The API container (docker compose up -d api) records the
+        # baseline and applies the migrations itself when it starts.
+        print(
+            "\nThe migrations could not be applied from this machine (it needs the ODBC Driver 18 for SQL Server).\n"
+            "Start or restart the API container instead, which applies them: docker compose up -d api "
+            "(or docker compose restart api).\n",
+            file=sys.stderr,
+        )
 
     counts = sqlcmd(
         "SELECT t.name, SUM(p.rows) FROM sys.tables t JOIN sys.partitions p ON p.object_id = t.object_id "
