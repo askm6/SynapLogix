@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.core.clock import now_mataro
 from app.db.session import get_engine
 from app.main import app
 from tests.sequences import sequences_restored
@@ -119,9 +120,10 @@ def orders_body(orders: list[dict], lines: list[dict], name: str = "Pedidos de p
     return {"scenario": {"name": name, "type": "real"}, "orders": orders, "order_lines": lines}
 
 
+TODAY = now_mataro().date().isoformat()  # runs plan from now: orders placed today can still be delivered
 ORDERS = [
-    {"order_id": "A-2", "order_date": "2026-11-20", "customer_id": "C001", "destination_id": "T-D1"},
-    {"order_id": "A-1", "order_date": "2026-11-20", "customer_id": "C002", "destination_id": "25"},
+    {"order_id": "A-2", "order_date": TODAY, "customer_id": "C001", "destination_id": "T-D1"},
+    {"order_id": "A-1", "order_date": TODAY, "customer_id": "C002", "destination_id": "25"},
 ]
 LINES = [
     {"order_id": "A-2", "product_id": "T-P1", "quantity": 40},

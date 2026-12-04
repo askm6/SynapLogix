@@ -14,12 +14,24 @@ from app.main import app
 from app.optim import runs
 from app.optim.ortools_vrp import repair
 from app.optim.runs import Problem, parse_run_id, route_id, solve
+from app.services.fuel_prices import DIESEL, FuelPrice, FuelReading
 from synaplogix.data import generate_orders, generate_products, load_destinations
 from synaplogix.models import Fleet
 from synaplogix.routing import Instance, cost, distance_matrix, kpis
 from tests.test_api import db
 
 FLEET = Fleet(capacity_units=60_000, speed_kmh=70, cost_per_km=1.10)
+
+
+class FixedPrice:
+    """Stands in for the fuel price service: a live diesel price, without the ministry's service."""
+
+    def __init__(self, diesel: float) -> None:
+        self.diesel = diesel
+
+    def current(self) -> FuelReading:
+        return FuelReading("Mataró", "live", None, None, 1, [FuelPrice(DIESEL, "Gasoleo A", self.diesel,
+                                                                        self.diesel, self.diesel, 1)])
 ALGORITHMS = ("clarke_wright", "metaheuristic", "ortools")
 
 
@@ -126,12 +138,13 @@ def test_a_feasible_run_is_stored_and_served_in_the_contract_shape(
     """The class orders with 30 more shelf-life days per product: every order can be delivered."""
     load = runs.load_problem
 
-    def longer_shelf_life(session, scenario_id, fleet):
-        problem = load(session, scenario_id, fleet)
+    def longer_shelf_life(*args, **kwargs):  # type: ignore[no-untyped-def]
+        problem = load(*args, **kwargs)
         products = {k: dataclasses.replace(p, shelf_life_days=p.shelf_life_days + 30) for k, p in problem.products.items()}
         return dataclasses.replace(problem, products=products)
 
     monkeypatch.setattr(runs, "load_problem", longer_shelf_life)
+    monkeypatch.setattr(runs, "fuel_prices", FixedPrice(1.5))
     run_id = start(client, algorithm)
     detail = wait(client, run_id)
     assert detail["status"] == "done", detail.get("error")
@@ -146,7 +159,18 @@ def test_a_feasible_run_is_stored_and_served_in_the_contract_shape(
     assert all(r["route_id"] == f"{run_id}-R{r['truck_number']:03d}" and 0 < r["load_factor"] <= 1 for r in routes)
     assert all(r["return_at"] > r["departure_at"] for r in routes)
     assert run["total_km"] == pytest.approx(sum(r["km"] for r in routes), abs=0.1 * len(routes))
-    assert run["total_cost"] == pytest.approx(run["total_km"] * 1.1, abs=0.1)
+    # Fuel: 32 L/100 km of diesel at 1.50 EUR/L; profit = sales of the orders served - diesel.
+    assert (kpi["fuel_l_per_100km"], kpi["fuel_price_eur_l"], kpi["fuel_price_status"]) == (32.0, 1.5, "live")
+    assert kpi["fuel_litres"] == pytest.approx(run["total_km"] * 0.32, abs=0.1)
+    assert run["total_cost"] == pytest.approx(run["total_km"] * 0.32 * 1.5, abs=0.05)
+    assert sum(r["fuel_litres"] for r in routes) == pytest.approx(kpi["fuel_litres"], abs=0.1 * len(routes))
+    assert sum(r["fuel_cost"] for r in routes) == pytest.approx(run["total_cost"], abs=0.01 * len(routes))
+    prices = {p["product_id"]: p["sale_price"] for p in client.get("/products").json()}
+    sales = sum(line["quantity"] * prices[line["product_id"]]
+                for line in client.get("/orders/lines", params={"scenario_id": "BDIA"}).json())
+    assert kpi["revenue"] == pytest.approx(sales, abs=0.01) and kpi["lost_revenue"] == 0
+    assert sum(r["revenue"] for r in routes) == pytest.approx(sales, abs=0.01 * len(routes))
+    assert kpi["profit"] == pytest.approx(kpi["revenue"] - run["total_cost"], abs=0.01)
     assert kpi["orders_served"] == len(stops) == 133 and sorted(int(s["order_id"]) for s in stops) == list(range(1, 134))
     assert sum(r["units"] for r in routes) == 819_617
     assert all(s["expiry_margin_h"] >= 0 and "T" in s["estimated_arrival"] for s in stops)

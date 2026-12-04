@@ -7,6 +7,7 @@ import type { Api } from '../types';
 import type {
   Destination,
   FleetConfig,
+  FuelPrices,
   ImportResult,
   Order,
   OrderLine,
@@ -20,13 +21,16 @@ import destinationsFixture from './fixtures/destinations.json';
 import productsFixture from './fixtures/products.json';
 import s1Fixture from './fixtures/scenario_s1.json';
 import { generateOrders } from './generator';
+import { daysBetween, mataroTime, naiveMs } from '@/lib/clock';
 import type { SolveRequest, SolveResult } from './solver/solve';
 import type { WorkerMessage } from './solver/solver.worker';
 
-// v2: destinations in mainland Spain only. Demo data saved by v1 (with Portugal and Andorra) is dropped.
-const STORAGE_KEY = 'synaplogix.mock.v2';
+// v3: fleets state their diesel consumption instead of a cost per km. Demo data saved by v1 (with Portugal
+// and Andorra) and v2 (cost per km) is dropped.
+const STORAGE_KEY = 'synaplogix.mock.v3';
 try {
   localStorage.removeItem('synaplogix.mock.v1');
+  localStorage.removeItem('synaplogix.mock.v2');
 } catch {
   // Storage blocked: nothing to clean up.
 }
@@ -34,7 +38,8 @@ const LATENCY_MS = 120;
 
 interface GeneratedScenario {
   scenario: Scenario;
-  params: { n_orders: number; mean_lines: number; max_units: number; seed: number };
+  /** reference_date: the Mataró day it was generated, so its orders keep their dates. */
+  params: { n_orders: number; mean_lines: number; max_units: number; seed: number; reference_date: string };
 }
 
 interface ImportedScenario {
@@ -58,8 +63,27 @@ const DEFAULT_FLEET: FleetConfig = {
   fleet_id: 'F001',
   capacity_units: 60_000,
   speed_kmh: 70,
-  cost_per_km: 1.1,
+  fuel_l_per_100km: 32,
   max_driving_hours: null,
+};
+
+/**
+ * Demo mode has no connection to the ministry's service: representative prices of Mataró, marked as reference
+ * data (the interface says so). The real backend reads them live (GET /fuel-prices).
+ */
+const DEMO_FUEL: Omit<FuelPrices, 'read_at' | 'published_at'> = {
+  municipality: 'Mataró',
+  status: 'reference',
+  source: 'Datos de demostración (sin conexión al Ministerio)',
+  stations: 0,
+  diesel_eur_l: 1.45,
+  fuels: [
+    { code: 'gasoleo_a', name: 'Gasoleo A', average: 1.45, min: 1.45, max: 1.45, stations: 0 },
+    { code: 'gasoleo_premium', name: 'Gasoleo Premium', average: 1.539, min: 1.539, max: 1.539, stations: 0 },
+    { code: 'gasolina_95_e5', name: 'Gasolina 95 E5', average: 1.509, min: 1.509, max: 1.509, stations: 0 },
+    { code: 'gasolina_98_e5', name: 'Gasolina 98 E5', average: 1.649, min: 1.649, max: 1.649, stations: 0 },
+    { code: 'gases_licuados_del_petroleo', name: 'Gases licuados del petróleo', average: 0.989, min: 0.989, max: 0.989, stations: 0 },
+  ],
 };
 
 function initialState(): PersistedState {
@@ -106,7 +130,8 @@ function save(): void {
 const delay = <T>(value: T, ms = LATENCY_MS) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
 const clone = <T>(value: T): T => structuredClone(value);
-const nowIso = () => new Date().toISOString().slice(0, 19);
+/** Timestamps in Mataró local time, as the backend stores them. */
+const nowIso = () => mataroTime().iso;
 const nextId = (prefix: string) => `${prefix}${String(state.counter++).padStart(4, '0')}`;
 
 const products = () => state.products ?? (productsFixture as Product[]);
@@ -124,8 +149,28 @@ const destinations = () => state.destinations ?? (destinationsFixture as Destina
 
 const s1 = s1Fixture as { scenario: Scenario; orders: Order[]; order_lines: OrderLine[] };
 
+/**
+ * Scenario S1 of the report, generated on 12 November 2026, moved to today: the application plans from the
+ * current time in Mataró, so its orders are dated today and yesterday (the same days relative to each other)
+ * and can still be delivered. Its plan is the report's one, a few weeks later.
+ */
+const S1_REFERENCE_DATE = s1.orders.reduce((last, o) => (o.order_date > last ? o.order_date : last), '');
+let s1Today: { date: string; data: { orders: Order[]; order_lines: OrderLine[] } } | null = null;
+function s1Data(): { orders: Order[]; order_lines: OrderLine[] } {
+  const today = mataroTime().date;
+  if (s1Today?.date !== today) {
+    const shift = daysBetween(S1_REFERENCE_DATE, today) * 86_400_000;
+    const orders = s1.orders.map((o) => ({
+      ...o,
+      order_date: new Date(naiveMs(o.order_date) + shift).toISOString().slice(0, 10),
+    }));
+    s1Today = { date: today, data: { orders, order_lines: s1.order_lines } };
+  }
+  return s1Today.data;
+}
+
 function dataOf(scenarioId: string): { orders: Order[]; order_lines: OrderLine[] } {
-  if (scenarioId === s1.scenario.scenario_id) return s1;
+  if (scenarioId === s1.scenario.scenario_id) return s1Data();
   const imported = state.imported.find((s) => s.scenario.scenario_id === scenarioId);
   if (imported) return imported;
   const generated = state.generated.find((s) => s.scenario.scenario_id === scenarioId);
@@ -141,6 +186,7 @@ function dataOf(scenarioId: string): { orders: Order[]; order_lines: OrderLine[]
       p.seed,
       destinations(),
       products(),
+      p.reference_date,
     );
     scenarioData.set(scenarioId, data);
   }
@@ -247,6 +293,7 @@ export const mockApi: Api = {
           mean_lines: request.mean_lines,
           max_units: request.max_units,
           seed: request.seed,
+          reference_date: scenario.created_at.slice(0, 10),
         },
       });
       save();
@@ -315,6 +362,10 @@ export const mockApi: Api = {
           seed: scenario.seed ?? 1,
           orders,
           lines: order_lines,
+          // Planned from now in Mataró, with the diesel price of now (as the backend).
+          not_before: run.created_at,
+          fuel_price_eur_l: DEMO_FUEL.diesel_eur_l,
+          fuel_price_status: DEMO_FUEL.status,
           products: products(),
           destinations: destinations(),
           fleet,
@@ -349,6 +400,12 @@ export const mockApi: Api = {
           detail.status = 'failed';
         });
       return delay({ run_id: runId, status: 'running' as const }, 50);
+    },
+  },
+  fuel: {
+    prices: () => {
+      const now = nowIso();
+      return delay({ ...clone(DEMO_FUEL), published_at: now, read_at: now }, 40);
     },
   },
   results: {

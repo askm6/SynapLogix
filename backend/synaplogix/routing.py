@@ -74,10 +74,12 @@ class Instance:
     destination: dict[str, str]
 
     @classmethod
-    def build(cls, orders: list[Order], products: dict[str, Product], dist, fleet: Fleet) -> "Instance":
+    def build(cls, orders: list[Order], products: dict[str, Product], dist, fleet: Fleet,
+              not_before: datetime | None = None) -> "Instance":
+        """`not_before`: no truck leaves before this time (the current time in Mataró when planning for real)."""
         return cls(orders, dist, fleet,
                    {o.id: o.units for o in orders},
-                   {o.id: earliest_departure(o, products) for o in orders},
+                   {o.id: earliest_departure(o, products, not_before) for o in orders},
                    {o.id: delivery_deadline(o, products) for o in orders},
                    {o.id: o.destination for o in orders})
 

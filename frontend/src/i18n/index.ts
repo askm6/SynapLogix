@@ -34,6 +34,7 @@ export function makeFormat(language: Language) {
     });
   const n0 = number(0);
   const n1 = number(1);
+  const n3 = number(3);
   const eur = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: 'EUR',
@@ -72,6 +73,9 @@ export function makeFormat(language: Language) {
     hours: (x: number) => `${n1.format(x)} h`,
     eur: (x: number) => eur.format(x),
     price: (x: number) => price.format(x),
+    /** Fuel prices keep three decimals, as stations show them: 1,459 €/L. */
+    perLitre: (x: number) => `${n3.format(x)} €/L`,
+    litres: (x: number) => `${n0.format(x)} L`,
     pct: (x: number) => pct.format(x),
     seconds: (x: number) => `${x < 1 ? number(2).format(x) : n1.format(x)} s`,
     dateTime: (iso: string) => dateTime.format(parse(iso)),

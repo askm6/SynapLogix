@@ -15,6 +15,7 @@ from datetime import date
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.core.clock import now_mataro
 from app.db.models import Escenario, LineaPedido, LineaPedidoEscenario, Pedido, PedidoEscenario
 from synaplogix.data import DEPOT, generate_orders
 from synaplogix.models import Destination, Product
@@ -22,8 +23,6 @@ from synaplogix.models import Destination, Product
 CLASS_SCENARIO_ID = "BDIA"
 GENERATED_PREFIX = "GEN"
 IMPORTED_PREFIX = "IMP"
-# The reference date of the core generator: orders are dated that day or the day before.
-REFERENCE_DATE = date(2026, 11, 12)
 
 
 @dataclass(frozen=True)
@@ -158,16 +157,17 @@ def generate(session: Session, name: str, n_orders: int, mean_lines: int, max_un
              product_ids: Sequence[str], destination_ids: Sequence[str]) -> Escenario:
     """Creates a training scenario with the rules of the core generator (synaplogix.data.generate_orders) over
     the catalog of the API (class plus imported rows): mean_lines +/- 50 % lines of distinct products per
-    order, 1 to max_units units per line, dated on the reference date or the day before, for one of 120
-    customers (class customers 1 to 120) and a random destination. The same parameters, seed and catalog
-    always give the same orders."""
+    order, 1 to max_units units per line, dated today in Mataró or the day before, for one of 120 customers
+    (class customers 1 to 120) and a random destination. The same parameters, seed, catalog and day always
+    give the same orders."""
     products = {id_: Product(id_, "", 0.0, 0, 1) for id_ in product_ids}
     destinations = {id_: Destination(id_, "", 0.0, 0.0) for id_ in destination_ids if id_ != DEPOT}
+    now = now_mataro()
     generated = generate_orders(n_orders, destinations, products, mean_lines=mean_lines, max_units=max_units,
-                                seed=seed, reference_date=REFERENCE_DATE)
+                                seed=seed, reference_date=now.date())
     scenario = Escenario(IdEscenario=next_id(session, GENERATED_PREFIX), Nombre=name, Tipo="training",
                          Origen="generated", Semilla=seed, NumPedidos=n_orders, MediaLineas=mean_lines,
-                         MaxUnidades=max_units)
+                         MaxUnidades=max_units, FechaCreacion=now)
     _store(
         session, scenario,
         [OrderRow(o.id, o.order_date, str(int(o.customer[1:])), o.destination) for o in generated],
@@ -179,6 +179,7 @@ def generate(session: Session, name: str, n_orders: int, mean_lines: int, max_un
 def create_imported(session: Session, name: str, type_: str, order_rows: Sequence[OrderRow],
                     line_rows: Sequence[LineRow]) -> Escenario:
     """Creates a scenario from an imported file (IMP0001, ...), with its orders in file order."""
-    scenario = Escenario(IdEscenario=next_id(session, IMPORTED_PREFIX), Nombre=name, Tipo=type_, Origen="imported")
+    scenario = Escenario(IdEscenario=next_id(session, IMPORTED_PREFIX), Nombre=name, Tipo=type_, Origen="imported",
+                         FechaCreacion=now_mataro())
     _store(session, scenario, order_rows, line_rows)
     return scenario

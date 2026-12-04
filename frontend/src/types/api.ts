@@ -89,7 +89,13 @@ export interface InfeasibleOrder {
   reason: InfeasibleReason;
 }
 
-/** Global indicators of section 7.1 not already stored on the run row. */
+export type FuelPriceStatus = 'live' | 'stale' | 'reference';
+
+/**
+ * Global indicators of section 7.1 not already stored on the run row, and the run's fuel and money. The run's
+ * total_cost is its diesel: fuel_litres x fuel_price_eur_l (the price in Mataró when it was made). profit is
+ * revenue - total_cost. The fuel and money fields are null for runs made before fuel costs.
+ */
 export interface RunKpis {
   total_hours: number;
   avg_load_factor: number;
@@ -97,12 +103,40 @@ export interface RunKpis {
   orders_served: number;
   orders_infeasible: number;
   lower_bound: number;
+  fuel_l_per_100km: number | null;
+  fuel_litres: number | null;
+  fuel_price_eur_l: number | null;
+  fuel_price_status: FuelPriceStatus | null;
+  /** Sales of the orders served. */
+  revenue: number | null;
+  /** Sales of the orders no truck can serve. */
+  lost_revenue: number | null;
+  profit: number | null;
+}
+
+/** GET /fuel-prices: the fuel prices of Mataró (the depot, where the trucks refuel), averaged over its stations. */
+export interface FuelPrices {
+  municipality: string;
+  /** live; stale: the ministry's service is unavailable, last saved reading; reference: never read yet. */
+  status: FuelPriceStatus;
+  source: string;
+  /** Mataró local time when the ministry published them. */
+  published_at: string | null;
+  read_at: string | null;
+  stations: number;
+  /** Gasóleo A, the trucks' fuel: the price the next run uses. */
+  diesel_eur_l: number;
+  fuels: { code: string; name: string; average: number; min: number; max: number; stations: number }[];
 }
 
 /** Route plus the times the simulator needs and an optional road geometry from OSRM. */
 export interface RouteDetail extends Route {
   departure_at: string;
   return_at: string;
+  /** Diesel of this truck: litres and cost, and the sales of the orders it carries (null before fuel costs). */
+  fuel_litres: number | null;
+  fuel_cost: number | null;
+  revenue: number | null;
   /** [lat, lon] points of the road path (OSRM on the server). When absent, the browser asks the public OSRM servers. */
   geometry?: [number, number][];
 }

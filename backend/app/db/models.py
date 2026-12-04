@@ -132,7 +132,7 @@ class ConfiguracionFlota(Base):
     __table_args__ = (
         CheckConstraint("CapacidadUnidades > 0", name="CK_ConfiguracionesFlota_Capacidad"),
         CheckConstraint("VelocidadKmh > 0", name="CK_ConfiguracionesFlota_Velocidad"),
-        CheckConstraint("CostePorKm > 0", name="CK_ConfiguracionesFlota_Coste"),
+        CheckConstraint("ConsumoLitros100Km > 0 AND ConsumoLitros100Km <= 100", name="CK_ConfiguracionesFlota_Consumo"),
         CheckConstraint(
             "HorasMaxConduccion IS NULL OR HorasMaxConduccion > 0", name="CK_ConfiguracionesFlota_HorasMax"
         ),
@@ -141,7 +141,7 @@ class ConfiguracionFlota(Base):
     IdFlota: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     CapacidadUnidades: Mapped[int] = mapped_column(Integer)
     VelocidadKmh: Mapped[Decimal] = mapped_column(Numeric(7, 2))
-    CostePorKm: Mapped[Decimal] = mapped_column(Numeric(10, 4))
+    ConsumoLitros100Km: Mapped[Decimal] = mapped_column(Numeric(5, 2))  # diesel, every truck alike (migration 0007)
     HorasMaxConduccion: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     FechaCreacion: Mapped[datetime] = mapped_column(DateTime, server_default=func.getdate())
 
@@ -290,6 +290,14 @@ class Ejecucion(Base):
     NumPedidosInviables: Mapped[int | None] = mapped_column(Integer)
     CotaInferiorCamiones: Mapped[int | None] = mapped_column(Integer)
     TiempoCalculoS: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    # Fuel and money (migration 0007); empty for runs made before it. CosteTotal is the diesel cost.
+    ConsumoLitros100Km: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    PrecioGasoleo: Mapped[Decimal | None] = mapped_column(Numeric(6, 3))  # EUR/L in Mataró when the run was made
+    OrigenPrecio: Mapped[str | None] = mapped_column(String(10))  # live, stale or reference
+    LitrosCombustible: Mapped[Decimal | None] = mapped_column(Numeric(12, 1))
+    Ingresos: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # sales of the orders served
+    IngresosPerdidos: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # sales of the infeasible orders
+    Beneficio: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))  # Ingresos - CosteTotal
     ErroresValidacion: Mapped[str | None] = mapped_column(UnicodeText)  # JSON list of the validator's messages
     Error: Mapped[str | None] = mapped_column(Unicode(400))
     FechaCreacion: Mapped[datetime] = mapped_column(SECONDS, server_default=func.sysdatetime())
@@ -325,6 +333,9 @@ class Ruta(Base):
     FactorCarga: Mapped[Decimal] = mapped_column(Numeric(4, 3))
     Salida: Mapped[datetime] = mapped_column(SECONDS)
     Regreso: Mapped[datetime] = mapped_column(SECONDS)
+    LitrosCombustible: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))  # migration 0007
+    CosteCombustible: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    Ingresos: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
 
     ejecucion: Mapped[Ejecucion] = relationship(back_populates="rutas")
     paradas: Mapped[list[Parada]] = relationship(
@@ -364,8 +375,22 @@ class PedidoInviable(Base):
 
 
 CLASS_TABLES = [model.__tablename__ for model in (Cliente, Provincia, Destino, Producto, Pedido, LineaPedido)]
+class PrecioCombustible(Base):
+    """One publication of the fuel prices of Mataró read from the ministry's service (migration 0007): the
+    average, minimum and maximum of each fuel over the municipality's stations, as JSON."""
+
+    __tablename__ = "PreciosCombustible"
+
+    IdLectura: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    Municipio: Mapped[str] = mapped_column(Unicode(100))
+    FechaFuente: Mapped[datetime | None] = mapped_column(SECONDS)  # publication time of the ministry
+    FechaLectura: Mapped[datetime] = mapped_column(SECONDS)  # last time the API read it
+    NumEstaciones: Mapped[int] = mapped_column(Integer)
+    Precios: Mapped[str] = mapped_column(UnicodeText)
+
+
 APP_TABLES = [
     model.__tablename__
-    for model in (ProductoImportado, DestinoImportado, ConfiguracionFlota, Escenario, PedidoEscenario,
+    for model in (ProductoImportado, DestinoImportado, PrecioCombustible, ConfiguracionFlota, Escenario, PedidoEscenario,
                   LineaPedidoEscenario, Ejecucion, Ruta, Parada, PedidoInviable)
 ]

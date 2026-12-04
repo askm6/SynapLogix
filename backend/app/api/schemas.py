@@ -95,7 +95,8 @@ class Run(BaseModel):
 
 
 class RouteDetail(BaseModel):
-    """A truck's route; no `geometry` until OSRM is integrated (the map asks the public OSRM servers)."""
+    """A truck's route; no `geometry` until OSRM is integrated (the map asks the public OSRM servers).
+    Fuel and sales are empty for runs made before fuel costs (migration 0007)."""
 
     route_id: str
     run_id: str
@@ -106,6 +107,9 @@ class RouteDetail(BaseModel):
     load_factor: float = Field(ge=0, le=1)
     departure_at: str
     return_at: str
+    fuel_litres: float | None = Field(ge=0)
+    fuel_cost: float | None = Field(ge=0)
+    revenue: float | None = Field(ge=0)
 
 
 class Stop(BaseModel):
@@ -124,20 +128,34 @@ class InfeasibleOrder(BaseModel):
     reason: InfeasibleReason
 
 
+FuelPriceStatus = Literal["live", "stale", "reference"]
+
+
 class RunKpis(BaseModel):
+    """Indicators of section 7.1 not already on the run row, and the run's fuel and money: total_cost of the run
+    is its diesel cost, fuel_litres x fuel_price_eur_l. The fuel and money fields are empty (null) for runs
+    made before fuel costs (migration 0007)."""
+
     total_hours: float
     avg_load_factor: float
     avg_expiry_margin_h: float
     orders_served: int
     orders_infeasible: int
     lower_bound: int
+    fuel_l_per_100km: float | None
+    fuel_litres: float | None
+    fuel_price_eur_l: float | None  # diesel in Mataró when the run was made
+    fuel_price_status: FuelPriceStatus | None
+    revenue: float | None  # sales of the orders served
+    lost_revenue: float | None  # sales of the orders no truck can serve
+    profit: float | None  # revenue - total_cost
 
 
 class FleetSnapshot(BaseModel):
     fleet_id: str
     capacity_units: int
     speed_kmh: float
-    cost_per_km: float
+    fuel_l_per_100km: float
     max_driving_hours: float | None
 
 
@@ -179,3 +197,26 @@ class OrdersImportResult(ImportResult):
     """POST /orders/import: the new scenario, or null when nothing was imported."""
 
     scenario: ScenarioSummary | None
+
+
+# -------------------------------------------------------------------------------------- fuel prices of Mataró
+class FuelPriceOut(BaseModel):
+    code: str  # gasoleo_a, gasolina_95_e5, ... (from the ministry's field name)
+    name: str  # as the ministry names it
+    average: float  # EUR/L over the stations that sell it
+    min: float
+    max: float
+    stations: int
+
+
+class FuelPrices(BaseModel):
+    """GET /fuel-prices: the fuel prices of Mataró, the depot where the trucks refuel."""
+
+    municipality: str
+    status: FuelPriceStatus  # live, stale (the service is unavailable: last saved reading) or reference
+    source: str
+    published_at: str | None  # when the ministry published them (Mataró time)
+    read_at: str | None  # when the API read them
+    stations: int
+    diesel_eur_l: float  # Gasóleo A, the trucks' fuel: the price the next run uses
+    fuels: list[FuelPriceOut]

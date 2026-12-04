@@ -24,6 +24,18 @@ class Settings(BaseSettings):
     database_url: str | None = Field(default=None, repr=False)
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
 
+    # Fuel prices of Mataró (the depot, where the trucks refuel): the official REST service of the Ministry for
+    # the Ecological Transition (Geoportal de Gasolineras), read at most every fuel_refresh_minutes.
+    fuel_prices_url: str = (
+        "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes"
+    )
+    fuel_province_id: str = "08"  # Barcelona
+    fuel_municipality: str = "Mataró"
+    fuel_municipality_id: str | None = None  # looked up by name in the province when not set
+    fuel_refresh_minutes: int = 15
+    # Used only until the first successful reading (then the last reading is kept): diesel (Gasóleo A), EUR/L.
+    fuel_reference_diesel_eur_l: float = 1.45
+
     @property
     def sqlalchemy_url(self) -> str:
         """SQL Server through pyodbc. TrustServerCertificate accepts the container's self-signed certificate."""

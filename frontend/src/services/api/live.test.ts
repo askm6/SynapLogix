@@ -72,9 +72,16 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
       fleet_id: 'F001',
       capacity_units: 60_000,
       speed_kmh: 70,
-      cost_per_km: 1.1,
+      fuel_l_per_100km: 32,
       max_driving_hours: null,
     });
+  });
+
+  it('serves the fuel prices of Mataró, with diesel first', async () => {
+    const fuel = await api.fuel.prices();
+    expect(fuel.municipality).toBe('Mataró');
+    expect(['live', 'stale', 'reference']).toContain(fuel.status);
+    expect(fuel.fuels[0]).toMatchObject({ code: 'gasoleo_a', average: fuel.diesel_eur_l });
   });
 
   it('generates a scenario and optimizes it with the three algorithms', async () => {
@@ -111,6 +118,11 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
       expect(detail.stops).toHaveLength(detail.kpis!.orders_served);
       expect(detail.routes).toHaveLength(detail.run.n_trucks);
       expect(detail.run.n_trucks).toBeGreaterThanOrEqual(detail.kpis!.lower_bound);
+      // Planned from now in Mataró; costs are the diesel at the price of now; profit = sales - diesel.
+      expect(detail.routes.every((r) => r.departure_at >= detail.run.created_at)).toBe(true);
+      const k = detail.kpis!;
+      expect(detail.run.total_cost).toBeCloseTo(k.fuel_litres! * k.fuel_price_eur_l!, 0);
+      expect(k.profit).toBeCloseTo(k.revenue! - detail.run.total_cost, 1);
       const listed = await api.results.list();
       expect(listed[0]).toEqual(detail.run);
     }

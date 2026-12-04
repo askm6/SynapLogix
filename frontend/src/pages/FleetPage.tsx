@@ -1,30 +1,37 @@
-/** Fleet screen (CU-04, RF-06): capacity, average speed, cost per km and optional driving-hours limit. */
+/**
+ * Fleet screen (CU-04, RF-06): capacity, average speed, diesel consumption and optional driving-hours limit.
+ * The cost per km is not entered: it comes from the consumption and the diesel price in Mataró, shown live.
+ */
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, Save, Truck } from 'lucide-react';
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Spinner, TableWrap } from '@/components/ui';
-import { useCurrentFleet, useFleets, useSaveFleet } from '@/hooks/queries';
+import { costPerKm } from '@/features/fuel/fuel';
+import { useCurrentFleet, useFleets, useFuelPrices, useSaveFleet } from '@/hooks/queries';
 import { useI18n } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 
 const TEST_FLEET = {
   capacity_units: 60_000,
   speed_kmh: 70,
-  cost_per_km: 1.1,
+  fuel_l_per_100km: 32,
   limit: false,
   max_driving_hours: 9,
 };
 
-/** ERR-08: capacity, speed and cost must be positive; the error message key is shown under the field. */
+/** ERR-08: capacity, speed and consumption must be positive; the error message key is shown under the field. */
 const schema = z.object({
   capacity_units: z
     .number({ error: 'fleet.err.positive' })
     .int('fleet.err.integer')
     .positive('fleet.err.positive'),
   speed_kmh: z.number({ error: 'fleet.err.positive' }).positive('fleet.err.positive'),
-  cost_per_km: z.number({ error: 'fleet.err.positive' }).positive('fleet.err.positive'),
+  fuel_l_per_100km: z
+    .number({ error: 'fleet.err.positive' })
+    .positive('fleet.err.positive')
+    .max(100, 'fleet.err.max100'),
   limit: z.boolean(),
   max_driving_hours: z.number({ error: 'fleet.err.positive' }).positive('fleet.err.positive'),
 });
@@ -41,13 +48,15 @@ export function FleetPage() {
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: TEST_FLEET });
   const { register, handleSubmit, reset, control, formState } = form;
   const limit = useWatch({ control, name: 'limit' });
+  const consumption = useWatch({ control, name: 'fuel_l_per_100km' });
+  const fuel = useFuelPrices();
 
   useEffect(() => {
     if (current.data) {
       reset({
         capacity_units: current.data.capacity_units,
         speed_kmh: current.data.speed_kmh,
-        cost_per_km: current.data.cost_per_km,
+        fuel_l_per_100km: current.data.fuel_l_per_100km,
         limit: current.data.max_driving_hours != null,
         max_driving_hours: current.data.max_driving_hours ?? 9,
       });
@@ -58,7 +67,7 @@ export function FleetPage() {
     await save.mutateAsync({
       capacity_units: values.capacity_units,
       speed_kmh: values.speed_kmh,
-      cost_per_km: values.cost_per_km,
+      fuel_l_per_100km: values.fuel_l_per_100km,
       max_driving_hours: values.limit ? values.max_driving_hours : null,
     });
     await qc.invalidateQueries({ queryKey: ['fleet'] });
@@ -108,15 +117,28 @@ export function FleetPage() {
                     {...register('speed_kmh', num)}
                   />
                 </Field>
-                <Field label={t('fleet.cost')} error={err('cost_per_km')} htmlFor="cost">
+                <Field
+                  label={t('fleet.consumption')}
+                  error={err('fuel_l_per_100km')}
+                  hint={
+                    fuel.data && consumption > 0 && consumption <= 100
+                      ? t('fleet.costNow', {
+                          cost: f.price(costPerKm(consumption, fuel.data.diesel_eur_l)),
+                          price: f.perLitre(fuel.data.diesel_eur_l).replace(' €/L', ''),
+                        })
+                      : t('fleet.consumptionHint')
+                  }
+                  htmlFor="consumption"
+                >
                   <Input
-                    id="cost"
+                    id="consumption"
                     type="number"
-                    min={0.01}
-                    step="0.01"
-                    suffix="€/km"
-                    aria-invalid={!!formState.errors.cost_per_km}
-                    {...register('cost_per_km', num)}
+                    min={0.1}
+                    max={100}
+                    step="0.1"
+                    suffix="L/100 km"
+                    aria-invalid={!!formState.errors.fuel_l_per_100km}
+                    {...register('fuel_l_per_100km', num)}
                   />
                 </Field>
               </div>
@@ -181,7 +203,7 @@ export function FleetPage() {
                   <th>{t('data.col.id')}</th>
                   <th className="text-right">{t('fleet.capacity')}</th>
                   <th className="text-right">{t('fleet.speed')}</th>
-                  <th className="text-right">{t('fleet.cost')}</th>
+                  <th className="text-right">{t('fleet.consumption')}</th>
                   <th className="text-right">{t('fleet.maxHours')}</th>
                 </tr>
               </thead>
@@ -202,7 +224,7 @@ export function FleetPage() {
                     </td>
                     <td className="text-right tabular-nums">{f.int(fleet.capacity_units)}</td>
                     <td className="text-right tabular-nums">{f.int(fleet.speed_kmh)} km/h</td>
-                    <td className="text-right tabular-nums">{f.dec(fleet.cost_per_km)} €</td>
+                    <td className="text-right tabular-nums">{f.dec(fleet.fuel_l_per_100km)} L/100 km</td>
                     <td className="text-right tabular-nums">
                       {fleet.max_driving_hours == null
                         ? t('fleet.noLimit')

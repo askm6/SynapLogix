@@ -20,6 +20,7 @@ describe('mock service follows the API contract', () => {
     schema.orderLinesSchema.parse(await mockApi.orders.lines(s1));
     const fleet = schema.fleetConfigSchema.parse(await mockApi.fleet.current());
     schema.fleetsSchema.parse(await mockApi.fleet.list());
+    schema.fuelPricesSchema.parse(await mockApi.fuel.prices());
     const started = schema.optimizeResponseSchema.parse(
       await mockApi.optimize.start({
         scenario_id: s1,
@@ -35,6 +36,8 @@ describe('mock service follows the API contract', () => {
     }
     expect(detail.status).toBe('done');
     expect(detail.routes.length).toBe(detail.run.n_trucks);
+    // The cost is the diesel; the profit, sales minus diesel (as the backend).
+    expect(detail.kpis!.profit).toBeCloseTo(detail.kpis!.revenue! - detail.run.total_cost, 1);
     schema.runsSchema.parse(await mockApi.results.list());
   }, 30_000);
 });
@@ -101,7 +104,22 @@ describe('HTTP client', () => {
         () => httpApi.fleet.current(),
         'GET',
         '/fleet/current',
-        { fleet_id: 'F001', capacity_units: 60000, speed_kmh: 70, cost_per_km: 1.1, max_driving_hours: null },
+        { fleet_id: 'F001', capacity_units: 60000, speed_kmh: 70, fuel_l_per_100km: 32, max_driving_hours: null },
+      ],
+      [
+        () => httpApi.fuel.prices(),
+        'GET',
+        '/fuel-prices',
+        {
+          municipality: 'Mataró',
+          status: 'live',
+          source: 'Ministerio',
+          published_at: '2026-12-04T12:10:05',
+          read_at: '2026-12-04T12:15:00',
+          stations: 3,
+          diesel_eur_l: 1.439,
+          fuels: [{ code: 'gasoleo_a', name: 'Gasoleo A', average: 1.439, min: 1.419, max: 1.459, stations: 3 }],
+        },
       ],
       [
         () =>
@@ -148,7 +166,7 @@ describe('HTTP client', () => {
   it('turns FastAPI errors into ApiError with the message and the field', async () => {
     stubFetch({ detail: { message: 'capacity must be positive', field: 'capacity_units' } }, 422);
     const error = await httpApi.fleet
-      .save({ capacity_units: 0, speed_kmh: 70, cost_per_km: 1.1, max_driving_hours: null })
+      .save({ capacity_units: 0, speed_kmh: 70, fuel_l_per_100km: 32, max_driving_hours: null })
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({

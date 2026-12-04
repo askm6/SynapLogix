@@ -43,7 +43,7 @@ npm run dev               # http://localhost:5173
 |------|--------|-----------|--------------|
 | `/` | Home | — | Latest run with its KPIs, scenarios, current fleet and quick access to Optimize |
 | `/datos` | Data | CU-01, CU-02 | Scenarios and their orders; CSV/Excel import with row-by-row validation errors; synthetic scenario generator with seed (S1-S3 templates); product and destination catalog |
-| `/flota` | Fleet | CU-04 | Capacity, average speed, cost per km and optional driving-hours limit (ERR-08 validation); saved configurations |
+| `/flota` | Fleet | CU-04 | Capacity, average speed, diesel consumption (L/100 km, with the cost per km it gives at today's diesel price) and optional driving-hours limit (ERR-08 validation); saved configurations |
 | `/optimizacion` | Optimization | CU-05 | Scenario, algorithm (Clarke-Wright, OR-Tools, Metaheuristic), time limit and progress bar |
 | `/resultados/:runId` | Results | CU-06, CU-08 | KPIs, validator outcome, routes and stops table, infeasible orders with their reason, CSV export, and a link to the map |
 | `/mapa/:runId` | Map | CU-06 | Full-height map with one color per route and the truck simulator |
@@ -159,6 +159,9 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 | `GET /results` | — | `Run[]` (finished runs), newest first |
 | `GET /results/{run_id}` | — | `RunDetail` |
 | `DELETE /results/{run_id}` | — | `204` |
+| `GET /fuel-prices` | — | `FuelPrices`: the fuel prices of Mataró (average, lowest and highest of each fuel, diesel first) and whether they are `live`, `stale` (last saved reading) or `reference` |
+
+**Mataró time and fuel.** Every date-time is Mataró local time (Europe/Madrid, CET/CEST); `lib/clock.ts` gives the live time of Mataró whatever the computer's time zone, and the header shows it next to the diesel price. `FleetConfig` carries `fuel_l_per_100km` (diesel per 100 km, every truck alike) instead of a cost per km: the cost comes from it and the diesel price in Mataró. A run plans from its `created_at` (no departure before it) and keeps the diesel price it started with: `RunKpis` adds `fuel_l_per_100km`, `fuel_litres`, `fuel_price_eur_l`, `fuel_price_status`, `revenue` (sales of the orders served), `lost_revenue` (sales of the infeasible orders) and `profit` (revenue - `total_cost`, the diesel); each `RouteDetail` adds `fuel_litres`, `fuel_cost` and `revenue`. They are `null` for runs made before fuel costs.
 
 **Optimization progress.** `POST /optimize` returns immediately with a `run_id`. The interface then polls `GET /results/{run_id}` every second. While running, `RunDetail` carries `status` (`queued`, `running`, `done` or `failed`) and `progress` (0 to 1); when `status` is `done` it also carries `kpis`, `routes`, `stops`, `infeasible` and `validation_errors`.
 
@@ -182,11 +185,12 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 
 With `VITE_USE_MOCKS=true` the app works on its own:
 
-- **Fixtures** come from the Python core: the 47 mainland provincial capitals and Mataró (`data/destinations.csv`), the product catalog and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`.
+- **Fixtures** come from the Python core: the 47 mainland provincial capitals and Mataró (`data/destinations.csv`), the product catalog and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`. S1 was generated on 12 November 2026; as the application plans from now, its orders are moved to today and yesterday (the same days relative to each other), so its plan is the report's one.
+- **Fuel prices** are a demo reading (diesel at 1.45 EUR/L and the other fuels), marked as reference data: demo mode has no connection to the Ministry's service.
 - **Solver.** `services/mocks/solver/core.ts` is a port of `backend/synaplogix/routing.py` and `models.py`: date rules, infeasible orders, Clarke-Wright, simulated annealing, validator and KPIs. It runs in a Web Worker so the interface stays responsive. Clarke-Wright reproduces the Python core on S1 (24 trucks, 35,994.2 km, €39,593.58); a unit test checks it against `reference_s1.json`. Python and JavaScript can differ in the last digit of sin/cos, so both treat lengths closer than 1e-9 km as a tie and keep the first candidate; the test still compares routes regardless of direction as a safety net. The simulated annealing uses the same moves but its own random generator, so its results can differ slightly from Python.
 - **OR-Tools** cannot run in the browser. In mock mode it runs the metaheuristic, and the results screen says so.
 - **Generated scenarios** use the same rules as `data.py` with a different random generator: the same seed always gives the same scenario, but not the same orders as the Python generator.
-- **Persistence.** Saved fleets, runs and scenario parameters are kept in `localStorage` (`synaplogix.mock.v2`; v2 dropped the destinations in Portugal and Andorra, and data saved by v1 is discarded). Generated scenarios are rebuilt from their seed instead of being stored. The **Reset demo** button in the top bar deletes all of it and starts again from the fixtures.
+- **Persistence.** Saved fleets, runs and scenario parameters are kept in `localStorage` (`synaplogix.mock.v3`; v3 replaced the fleets' cost per km by their diesel consumption, and data saved by v1 and v2 is discarded). Generated scenarios are rebuilt from their seed and the day they were generated instead of being stored. The **Reset demo** button in the top bar deletes all of it and starts again from the fixtures.
 
 ## Decisions
 

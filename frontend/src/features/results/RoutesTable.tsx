@@ -34,6 +34,9 @@ export function RoutesTable({
           <th className="text-right">{t('res.col.duration')}</th>
           <th className="text-right">{t('res.col.units')}</th>
           <th className="text-right">{t('res.col.load')}</th>
+          <th className="text-right">{t('res.col.fuel')}</th>
+          <th className="text-right">{t('res.col.fuelCost')}</th>
+          <th className="text-right">{t('res.col.revenue')}</th>
           <th>{t('res.col.departure')}</th>
           <th>{t('res.col.return')}</th>
         </tr>
@@ -68,12 +71,15 @@ export function RoutesTable({
                 <td className="text-right tabular-nums">{f.hours(r.duration_h)}</td>
                 <td className="text-right tabular-nums">{f.int(r.units)}</td>
                 <td className="text-right tabular-nums">{f.pct(r.load_factor)}</td>
+                <td className="text-right tabular-nums">{r.fuel_litres != null ? f.litres(r.fuel_litres) : '—'}</td>
+                <td className="text-right tabular-nums">{r.fuel_cost != null ? f.eur(r.fuel_cost) : '—'}</td>
+                <td className="text-right tabular-nums">{r.revenue != null ? f.eur(r.revenue) : '—'}</td>
                 <td className="whitespace-nowrap tabular-nums">{f.dateTime(r.departure_at)}</td>
                 <td className="whitespace-nowrap tabular-nums">{f.dateTime(r.return_at)}</td>
               </tr>
               {open && (
                 <tr>
-                  <td colSpan={8} className="bg-hover/50">
+                  <td colSpan={11} className="bg-hover/50">
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="text-muted">

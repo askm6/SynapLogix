@@ -48,12 +48,36 @@ export const ordersImportResultSchema = importResultSchema.extend({
 });
 
 const runStatusSchema = z.enum(['queued', 'running', 'done', 'failed']);
+const fuelPriceStatusSchema = z.enum(['live', 'stale', 'reference']);
+
+export const fuelPricesSchema = z.object({
+  municipality: z.string(),
+  status: fuelPriceStatusSchema,
+  source: z.string(),
+  published_at: z.string().nullable(),
+  read_at: z.string().nullable(),
+  stations: z.number().int().nonnegative(),
+  diesel_eur_l: z.number().positive(),
+  fuels: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      average: z.number().positive(),
+      min: z.number().positive(),
+      max: z.number().positive(),
+      stations: z.number().int().nonnegative(),
+    }),
+  ),
+});
 
 export const optimizeResponseSchema = z.object({ run_id: z.string().min(1), status: runStatusSchema });
 
 const routeDetailSchema = routeSchema.extend({
   departure_at: z.string(),
   return_at: z.string(),
+  fuel_litres: z.number().nonnegative().nullable(),
+  fuel_cost: z.number().nonnegative().nullable(),
+  revenue: z.number().nonnegative().nullable(),
   geometry: z.array(z.tuple([z.number(), z.number()])).optional(),
 });
 
@@ -72,6 +96,13 @@ export const runDetailSchema = z.object({
       orders_served: z.number().int(),
       orders_infeasible: z.number().int(),
       lower_bound: z.number().int(),
+      fuel_l_per_100km: z.number().nullable(),
+      fuel_litres: z.number().nullable(),
+      fuel_price_eur_l: z.number().nullable(),
+      fuel_price_status: fuelPriceStatusSchema.nullable(),
+      revenue: z.number().nullable(),
+      lost_revenue: z.number().nullable(),
+      profit: z.number().nullable(),
     })
     .nullable(),
   routes: z.array(routeDetailSchema),

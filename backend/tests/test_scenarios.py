@@ -4,11 +4,13 @@ from __future__ import annotations
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.core.clock import now_mataro
 from app.db.session import get_engine
 from app.main import app
 from tests.sequences import sequences_restored
@@ -62,7 +64,9 @@ def test_a_generated_scenario_follows_the_rules_of_the_core_generator(client: Te
     assert len(orders) == 50 and len(lines) == summary["n_lines"]
     assert sum(line["quantity"] for line in lines) == summary["total_units"]
     assert [o["order_id"] for o in orders] == [f"ORD{i:04d}" for i in range(1, 51)]
-    assert {o["order_date"] for o in orders} <= {"2026-11-11", "2026-11-12"}
+    today = now_mataro().date()  # dated today in Mataró or the day before
+    assert {o["order_date"] for o in orders} <= {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+    assert summary["created_at"][:10] == today.isoformat()
     assert all(1 <= int(o["customer_id"]) <= 120 and o["destination_id"] != "D000" for o in orders)
     by_order = defaultdict(list)
     for line in lines:

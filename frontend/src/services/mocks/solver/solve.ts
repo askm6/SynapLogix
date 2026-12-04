@@ -1,6 +1,10 @@
 /**
  * Runs one optimization end to end (section 4.3 steps 3-6) and returns the entities the API would
  * return: routes, stops, infeasible orders and KPIs. Shared by the Web Worker and the unit tests.
+ *
+ * As the backend: the cost is the diesel (fleet.fuel_l_per_100km at fuel_price_eur_l, the price in Mataró
+ * when the run is made), the sales are those of the orders served (quantity x sale price of each line), the
+ * profit is sales - diesel, and the lost sales are those of the infeasible orders.
  */
 import type { Algorithm } from '@/types/entities';
 import type { InfeasibleOrder, RouteDetail, RunKpis } from '@/types/api';
@@ -22,6 +26,9 @@ export interface SolveRequest extends SolverInput {
   algorithm: Algorithm;
   time_limit_s: number;
   seed: number;
+  /** Diesel in Mataró, EUR/L, and whether it was read live. */
+  fuel_price_eur_l: number;
+  fuel_price_status: RunKpis['fuel_price_status'];
 }
 
 export interface SolveResult {
@@ -59,6 +66,15 @@ export function solve(request: SolveRequest, onProgress: (fraction: number) => v
   }
   const validationErrors = validateSolution(inst, routes, feasible);
 
+  const litresPerKm = request.fleet.fuel_l_per_100km / 100;
+  const costPerKm = litresPerKm * request.fuel_price_eur_l;
+  const price = new Map(request.products.map((p) => [p.product_id, p.sale_price]));
+  const sales = new Map<string, number>();
+  for (const line of request.lines) {
+    sales.set(line.order_id, (sales.get(line.order_id) ?? 0) + line.quantity * price.get(line.product_id)!);
+  }
+  let revenue = 0;
+
   const routeRows: RouteDetail[] = [];
   const stops: Stop[] = [];
   let totalKm = 0;
@@ -71,6 +87,8 @@ export function solve(request: SolveRequest, onProgress: (fraction: number) => v
     const duration = withRestBreaks(inst.fleet, km / inst.fleet.speed_kmh);
     const departure = Math.max(...route.map((o) => inst.departure.get(o)!));
     const routeId = `${request.run_id}-R${String(index + 1).padStart(3, '0')}`;
+    const routeRevenue = route.reduce((sum, o) => sum + (sales.get(o) ?? 0), 0);
+    revenue += routeRevenue;
     routeRows.push({
       route_id: routeId,
       run_id: request.run_id,
@@ -81,6 +99,9 @@ export function solve(request: SolveRequest, onProgress: (fraction: number) => v
       load_factor: round(units / inst.fleet.capacity_units, 3),
       departure_at: toIso(departure),
       return_at: toIso(departure + duration * HOUR),
+      fuel_litres: round(km * litresPerKm, 1),
+      fuel_cost: round(km * costPerKm, 2),
+      revenue: round(routeRevenue, 2),
     });
     route.forEach((orderId, k) => {
       const margin = (inst.deadline.get(orderId)! - arrivals[k]) / HOUR;
@@ -100,6 +121,8 @@ export function solve(request: SolveRequest, onProgress: (fraction: number) => v
   });
 
   const n = routes.length;
+  const fuelCost = totalKm * costPerKm;
+  const lostRevenue = [...infeasible.keys()].reduce((sum, o) => sum + (sales.get(o) ?? 0), 0);
   return {
     routes: routeRows,
     stops,
@@ -116,10 +139,17 @@ export function solve(request: SolveRequest, onProgress: (fraction: number) => v
       orders_served: stops.length,
       orders_infeasible: infeasible.size,
       lower_bound: truckLowerBound(inst, feasible),
+      fuel_l_per_100km: request.fleet.fuel_l_per_100km,
+      fuel_litres: round(totalKm * litresPerKm, 1),
+      fuel_price_eur_l: request.fuel_price_eur_l,
+      fuel_price_status: request.fuel_price_status,
+      revenue: round(revenue, 2),
+      lost_revenue: round(lostRevenue, 2),
+      profit: round(revenue - fuelCost, 2),
     },
     n_trucks: n,
     total_km: round(totalKm, 1),
-    total_cost: round(totalKm * inst.fleet.cost_per_km, 2),
+    total_cost: round(fuelCost, 2),
     computation_time_s: round((performance.now() - started) / 1000, 3),
     validation_errors: validationErrors,
   };
