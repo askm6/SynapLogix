@@ -4,6 +4,7 @@ import platform
 import statistics
 import sys
 import time
+from typing import Any
 
 from synaplogix.data import generate_orders, generate_products, load_destinations, validate
 from synaplogix.models import Fleet
@@ -51,7 +52,7 @@ def run(n_orders, seed, sa_seconds, repetitions=5):
 
 
 if __name__ == "__main__":
-    output = {"machine": f"{platform.processor() or platform.machine()} · Python {sys.version.split()[0]}",
+    output: dict[str, Any] = {"machine": f"{platform.processor() or platform.machine()} · Python {sys.version.split()[0]}",
               "fleet": FLEET.__dict__, "scenarios": {}, "scalability": []}
     for name, (n, seed, seconds) in SCENARIOS.items():
         output["scenarios"][name] = run(n, seed, seconds)

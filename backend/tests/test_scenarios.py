@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app.db.session import get_engine
 from app.main import app
+from tests.sequences import sequences_restored
 from tests.test_api import db
 
 pytestmark = db
@@ -26,17 +27,19 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture
 def cleanup() -> Iterator[None]:
-    """Deletes the scenarios (and so their orders and runs) a test creates, and resets the run identities."""
-    with get_engine().begin() as connection:
-        before = set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars())
-        last_run = connection.execute(text("SELECT ISNULL(MAX(IdEjecucion), 0) FROM Ejecuciones")).scalar_one()
-        last_route = connection.execute(text("SELECT ISNULL(MAX(IdRuta), 0) FROM Rutas")).scalar_one()
-    yield
-    with get_engine().begin() as connection:
-        for scenario in set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars()) - before:
-            connection.execute(text("DELETE FROM Escenarios WHERE IdEscenario = :id"), {"id": scenario})
-        connection.execute(text(f"DBCC CHECKIDENT ('Ejecuciones', RESEED, {int(last_run)}) WITH NO_INFOMSGS"))
-        connection.execute(text(f"DBCC CHECKIDENT ('Rutas', RESEED, {int(last_route)}) WITH NO_INFOMSGS"))
+    """Deletes the scenarios (and so their orders and runs) a test creates, and resets the run identities and
+    the scenario sequences."""
+    with sequences_restored():
+        with get_engine().begin() as connection:
+            before = set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars())
+            last_run = connection.execute(text("SELECT ISNULL(MAX(IdEjecucion), 0) FROM Ejecuciones")).scalar_one()
+            last_route = connection.execute(text("SELECT ISNULL(MAX(IdRuta), 0) FROM Rutas")).scalar_one()
+        yield
+        with get_engine().begin() as connection:
+            for scenario in set(connection.execute(text("SELECT IdEscenario FROM Escenarios")).scalars()) - before:
+                connection.execute(text("DELETE FROM Escenarios WHERE IdEscenario = :id"), {"id": scenario})
+            connection.execute(text(f"DBCC CHECKIDENT ('Ejecuciones', RESEED, {int(last_run)}) WITH NO_INFOMSGS"))
+            connection.execute(text(f"DBCC CHECKIDENT ('Rutas', RESEED, {int(last_route)}) WITH NO_INFOMSGS"))
 
 
 def generate(client: TestClient, body: dict) -> dict:
@@ -159,3 +162,26 @@ def test_the_class_scenario_and_busy_scenarios_cannot_be_deleted(client: TestCli
                                 "VALUES (:id, 1, 'ortools', 5, 'running')"), {"id": scenario_id})
     response = client.delete(f"/scenarios/{scenario_id}")
     assert response.status_code == 409 and response.json()["detail"]["field"] == "scenario_id"
+
+
+def test_a_deleted_scenario_identifier_is_never_given_again(client: TestClient, cleanup: None):
+    """The interface caches orders by scenario: a new scenario must never take a deleted one's identifier."""
+    first = generate(client, FEW_LINES)["scenario_id"]
+    assert client.delete(f"/scenarios/{first}").status_code == 204
+    second = generate(client, FEW_LINES)["scenario_id"]
+    assert second != first and int(second[3:]) == int(first[3:]) + 1
+
+
+def test_the_metaheuristic_uses_the_scenario_seed(client: TestClient, cleanup: None):
+    """As the interface's mock solver: the scenario's seed, or 1 for scenarios without one (BDIA)."""
+    from sqlalchemy.orm import Session
+
+    from app.db.models import ConfiguracionFlota
+    from app.optim.runs import load_problem
+
+    scenario_id = generate(client, {**FEW_LINES, "seed": 4242})["scenario_id"]
+    with Session(get_engine()) as session:
+        fleet = session.get(ConfiguracionFlota, 1)
+        assert fleet is not None
+        assert load_problem(session, scenario_id, fleet).seed == 4242
+        assert load_problem(session, "BDIA", fleet).seed == 1

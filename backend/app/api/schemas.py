@@ -61,6 +61,9 @@ class ErrorDetail(BaseModel):
 # --------------------------------------------------------------------------------- optimization (CU-05)
 Algorithm = Literal["clarke_wright", "ortools", "metaheuristic"]
 RunStatus = Literal["queued", "running", "done", "failed"]
+RunMessage = Literal["fallback_reference", "approximate_distances"]
+InfeasibleReason = Literal["does_not_fit", "would_expire"]
+ScenarioType = Literal["training", "real"]
 
 
 class OptimizeRequest(BaseModel):
@@ -118,7 +121,7 @@ class InfeasibleOrder(BaseModel):
     order_id: str
     destination_id: str
     units: int
-    reason: Literal["does_not_fit", "would_expire"]
+    reason: InfeasibleReason
 
 
 class RunKpis(BaseModel):
@@ -144,7 +147,7 @@ class RunDetail(BaseModel):
     run: Run
     status: RunStatus
     progress: float = Field(ge=0, le=1)
-    message: Literal["fallback_reference", "approximate_distances"] | None = None
+    message: RunMessage | None = None
     scenario_name: str
     fleet: FleetSnapshot
     kpis: RunKpis | None

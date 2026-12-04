@@ -1,20 +1,23 @@
 """SynapLogix REST API (FastAPI).
 
 Run from the backend folder:  uvicorn app.main:app --reload
-The endpoints of the API contract (frontend/README.md) are added here one by one.
+It implements every endpoint of the API contract (frontend/README.md, "API contract"). Every error answers in
+the contract's format (section 5.6), {"detail": {"message": ..., "field": ...}}: invalid input 422, unknown
+identifiers 404, conflicts 409, the database unreachable 503 and anything unexpected 500.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.catalog import router as catalog_router
@@ -26,6 +29,11 @@ from app.db.models import APP_TABLES, CLASS_TABLES
 from app.db.session import get_session
 from app.optim.runs import fail_interrupted_runs
 
+log = logging.getLogger("synaplogix")
+
+
+def error(status: int, message: str, field: str | None = None) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"detail": {"message": message, "field": field}})
 
 
 @asynccontextmanager
@@ -45,6 +53,19 @@ app = FastAPI(
     description="Delivery planning for perishable goods from Mataró to all of mainland Spain.",
 )
 
+
+
+@app.middleware("http")
+async def unexpected_errors(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """An unexpected error answers 500 in the contract's format. This middleware sits inside CORS, so the
+    answer carries the CORS headers and the interface can read it (FastAPI's own 500 page would not)."""
+    try:
+        return await call_next(request)
+    except Exception as exc:  # noqa: BLE001 - the last resort for errors no handler expected
+        log.exception("Unexpected error on %s %s", request.method, request.url.path)
+        return error(500, f"Unexpected error ({type(exc).__name__}); see the API log")
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origin_list,
@@ -58,17 +79,30 @@ app.include_router(optimize_router)
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Invalid input answers 422 in the shape of the contract (section 5.6): {"detail": {"message", "field"}},
     naming the first invalid field, so the frontend can show the message under it."""
-    first = error.errors()[0]
+    first = exc.errors()[0]
     location = [str(part) for part in first.get("loc", ()) if part not in ("body", "query", "path")]
     field = ".".join(location) or None
     message = first.get("msg", "Invalid value")
-    return JSONResponse(
-        status_code=422,
-        content={"detail": {"message": f"{field}: {message}" if field else message, "field": field}},
-    )
+    return error(422, f"{field}: {message}" if field else message, field)
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    """The database unreachable answers 503 (the interface shows its "backend unavailable" notice with Retry);
+    any other database error 500. Both are logged with the request."""
+    log.error("Database error on %s %s: %s", request.method, request.url.path, exc)
+    if isinstance(exc, (OperationalError, InterfaceError)):
+        return error(503, "The database is not available; check that SQL Server is running")
+    return error(500, f"Database error ({type(exc).__name__}); see the API log")
+
+
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    """The API's address opens its interactive documentation."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/health", tags=["system"])

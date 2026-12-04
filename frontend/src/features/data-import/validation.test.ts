@@ -48,6 +48,47 @@ describe('import validation', () => {
     ]);
   });
 
+  it('keeps a product repeated on distinct lines of an order (REQ-01, AC-04)', () => {
+    const ctx = { orderIds: new Set(['O001']), productIds: new Set(['P001']) };
+    const numbered = validateOrderLines(
+      [...COLUMNS.order_lines, 'line_number'],
+      [
+        { order_id: 'O001', line_number: '1', product_id: 'P001', quantity: '20' },
+        { order_id: 'O001', line_number: '2', product_id: 'P001', quantity: '30' },
+      ],
+      ctx,
+    );
+    expect(numbered.errors).toEqual([]);
+    expect(numbered.rows).toEqual([
+      { order_id: 'O001', line_number: 1, product_id: 'P001', quantity: 20 },
+      { order_id: 'O001', line_number: 2, product_id: 'P001', quantity: 30 },
+    ]);
+    expect(numbered.rows.reduce((sum, l) => sum + l.quantity, 0)).toBe(50);
+
+    const unnumbered = validateOrderLines(
+      COLUMNS.order_lines,
+      [
+        { order_id: 'O001', product_id: 'P001', quantity: '20' },
+        { order_id: 'O001', product_id: 'P001', quantity: '30' },
+      ],
+      ctx,
+    );
+    expect(unnumbered.errors).toEqual([]);
+    expect(unnumbered.rows).toHaveLength(2);
+
+    const repeatedNumber = validateOrderLines(
+      [...COLUMNS.order_lines, 'line_number'],
+      [
+        { order_id: 'O001', line_number: '1', product_id: 'P001', quantity: '20' },
+        { order_id: 'O001', line_number: '1', product_id: 'P001', quantity: '30' },
+      ],
+      ctx,
+    );
+    expect(repeatedNumber.errors).toEqual([
+      { row: 3, field: 'line_number', code: 'duplicate', value: 'O001|1' },
+    ]);
+  });
+
   it('rejects lines with an unknown product (ERR-02, scenario E5)', () => {
     const result = validateOrderLines(
       COLUMNS.order_lines,

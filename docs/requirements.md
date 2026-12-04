@@ -175,14 +175,14 @@ from explicit assignment rules.
 
 | Requirement | Source or rationale | Acceptance example | Remaining work |
 |---|---|---|---|
-| REQ-01 | Provisional v2 source: order lines identified by `IdPedido` and `NumeroLinea`. | AC-04 | Recheck the mapping against the corrected source. |
+| REQ-01 | Provisional v2 source: order lines identified by `IdPedido` and `NumeroLinea`. | AC-04 | Implemented in the API and the import screen (2026-12-04): lines are identified by order and line number, and AC-04 is covered by tests on both sides. Recheck the mapping against the corrected source. |
 | REQ-02 | Proposed engineering requirement: detect invalid data before optimization. | AC-03 | Agree validation and import failure behaviour. |
 | REQ-03 | Assignment: fleet assumptions specify a predefined vehicle capacity. | AC-01, AC-02 | Verify implementation against the examples. |
 | REQ-04 | Assignment: delivery must precede expiry; manufacturing starts the day after receipt. | AC-01 | Clarify availability and exact time boundaries; add boundary cases. |
 | REQ-05 | Assignment: each order is delivered using one vehicle. Explicit reporting of unserved orders is a proposed engineering requirement. | AC-01, AC-02 | Add missing-order and duplicate-assignment checks. |
 | REQ-06 | Proposed engineering requirement: check solutions independently of the optimizer. | AC-01 | Add a deliberately invalid solution to verify rejection. |
 | REQ-07 | Proposed engineering requirement: keep displayed and exported results consistent. | AC-01 | Compare individual fields and units during integration testing. |
-| REQ-08 | Assignment: destinations may provide distance from Mataró or GPS coordinates. | AC-05 | Agree the distance-only handling policy. |
+| REQ-08 | Assignment: destinations may provide distance from Mataró or GPS coordinates. | AC-05 | Agree the distance-only handling policy. Until then, imports require coordinates, and a run that reaches a destination without them fails naming it, without inventing distances. |
 
 These examples define acceptance expectations. They do not constitute
 evidence that the implementation has passed them.

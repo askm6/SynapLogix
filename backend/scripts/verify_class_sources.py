@@ -59,6 +59,14 @@ def check(ok: bool, message: str) -> None:
         failures.append(message)
 
 
+def match(pattern: str, source: str) -> str:
+    """The first group of a pattern that the class script must contain."""
+    found = re.search(pattern, source)
+    if found is None:
+        raise SystemExit(f"The class script does not contain {pattern!r}: is it the original SQLServer.txt?")
+    return found.group(1)
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as file:
@@ -200,10 +208,10 @@ def check_rules(scripts: Path) -> None:
     centres = {name: (Decimal(lat), Decimal(lon), Decimal(radius))
                for name, lat, lon, radius in re.findall(r"\('([^']+)',\s*([-\d.]+),\s*([-\d.]+),\s*([\d.]+)\)", source)}
     names = dict(re.findall(r"WHEN (\d) THEN '([^']+)'", source[source.index("/* PRODUCTOS */"):]))
-    names["9"] = re.search(r"ELSE '([^']+)'", source[source.index("/* PRODUCTOS */"):]).group(1)
+    names["9"] = match(r"ELSE '([^']+)'", source[source.index("/* PRODUCTOS */"):])
     shelf = {k: int(v) for k, v in re.findall(r"WHEN (\d) THEN (\d+)", source[source.index("CaducidadDias") :])
              if k in "0123456789"}
-    shelf["9"] = int(re.search(r"ELSE (\d+)\s*END\s*FROM Numeros;\s*GO\s*/\* PEDIDOS", source).group(1))
+    shelf["9"] = int(match(r"ELSE (\d+)\s*END\s*FROM Numeros;\s*GO\s*/\* PEDIDOS", source))
 
     with get_engine().connect() as db:
         rows = db.execute(text("SELECT IdProvincia, Nombre FROM Provincias ORDER BY IdProvincia")).all()
@@ -279,11 +287,11 @@ def check_dump(dump_folder: Path) -> None:
                   f"{table}: {len(theirs):,} rows in the dump, {missing} missing, {extra} extra, {different} different")
         points = [(Decimal(lat), Decimal(lon)) for lon, lat in
                   re.findall(r"ST_GeomFromText\('POINT\(([-\d.]+) ([-\d.]+)\)'", path.read_text(encoding="utf-8"))]
-        ids = [row[0] for row in dump["Destinos"]]
-        ours = {r[0]: (Decimal(str(r[1])), Decimal(str(r[2]))) for r in db.execute(text(
+        ids = [int(str(row[0])) for row in dump["Destinos"]]
+        stored = {int(r[0]): (Decimal(str(r[1])), Decimal(str(r[2]))) for r in db.execute(text(
             "SELECT IdDestino, ROUND(Coordenadas.Lat, 7), ROUND(Coordenadas.Long, 7) FROM Destinos"))}
-        different = sum(1 for id_, point in zip(ids, points) if ours.get(int(id_)) != point)
-        check(len(points) == len(ids) == len(ours) and different == 0,
+        different = sum(1 for id_, point in zip(ids, points) if stored.get(id_) != point)
+        check(len(points) == len(ids) == len(stored) and different == 0,
               f"Destinos: the {len(points):,} geography points equal the dump's POINT values ({different} different)")
 
 
