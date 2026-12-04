@@ -1,4 +1,4 @@
-# Project Scope and Acceptance Criteria
+# Project scope and acceptance criteria
 
 ## Purpose
 
@@ -8,7 +8,7 @@ requirement will be verified.
 The existing implementation and project report are drafts. Requirements
 must be checked against the assignment and recorded teacher clarifications.
 
-## Initial Working Scope
+## Initial working scope
 
 The agreed geographic scope is Spain. The current prototype supports
 deliveries within mainland Spain.
@@ -25,7 +25,7 @@ The first integrated workflow will allow a user to:
 Development can begin with synthetic datasets and file-backed storage
 while the corrected teacher dataset is unavailable.
 
-## Requirements Review
+## Requirements review
 
 The following entries are proposed acceptance criteria.
 They must be checked against the assignment before being marked confirmed.
@@ -41,7 +41,7 @@ They must be checked against the assignment before being marked confirmed.
 | REQ-07 | Present consistent results. | Route details and exported data refer to the same run and agree on values and units. | Pending confirmation |
 | REQ-08 | Accept the destination information allowed by the assignment. | A destination supplied with its distance from Mataró instead of GPS coordinates has an explicitly defined processing path; missing coordinates are not silently invented. | Input alternatives verified; handling pending |
 
-## Decisions Requiring Confirmation
+## Decisions requiring confirmation
 
 - Whether delivery coverage must extend beyond the mainland destinations
   currently supported by the prototype.
@@ -54,7 +54,7 @@ They must be checked against the assignment before being marked confirmed.
 For each decision, record the source, agreed interpretation and date
 in `docs/decisions.md`.
 
-## Acceptance Examples
+## Acceptance examples
 
 These examples define expected behaviour. They do not claim that the
 current implementation has passed the checks.
@@ -167,7 +167,7 @@ The destination is processed for delivery planning.
 the handling policy is agreed. Rejecting all distance-only inputs does
 not demonstrate compliance with the assignment.
 
-## Requirement Traceability
+## Requirement traceability
 
 Assignment references refer to P1 Enunciado, available in Classroom
 under Act 1. Proposed engineering requirements are identified separately

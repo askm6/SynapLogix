@@ -1,4 +1,4 @@
-# Project Decisions
+# Project decisions
 
 ## Purpose
 
@@ -8,7 +8,7 @@ implementation and acceptance tests.
 An existing implementation is evidence of current behaviour, not proof
 that a requirement has been confirmed.
 
-## Decision Register
+## Decision register
 
 | ID | Topic | Current finding | Status |
 |---|---|---|---|
@@ -22,10 +22,10 @@ that a requirement has been confirmed.
 | DEC-08 | Required technologies | The reviewed assignment does not explicitly require OSRM, OR-Tools, Docker or deployment. | Supplementary instructions to be checked |
 | DEC-09 | Destinations without GPS coordinates | The assignment permits GPS coordinates or distance from Mataró; the frontend currently requires coordinates. | Input alternatives verified; handling pending |
 | DEC-10 | Database engine | The class database BDIADelivery on SQL Server 2022 replaces the PostgreSQL database planned in the P1 report. | Confirmed |
-| DEC-11 | Clock of the application | Every time is Mataró's (Europe/Madrid, CET/CEST), and plans are made from the current time. | Confirmed |
+| DEC-11 | Clock of the application | All times are Mataró local times (Europe/Madrid, CET/CEST), and plans are made from the current time. | Confirmed |
 | DEC-12 | Costs | The cost of a run is the diesel its trucks burn at the price in Mataró; sales and profit come from the orders served. | Confirmed |
 
-## Recording a Confirmed Decision
+## Recording a confirmed decision
 
 For each confirmed decision, add:
 
@@ -40,14 +40,14 @@ For each confirmed decision, add:
 If sources conflict, describe the conflict and keep the decision pending
 until it is resolved.
 
-## Development While Decisions Are Pending
+## Development while decisions are pending
 
 Use small synthetic datasets and explicitly documented assumptions.
 
 Work that does not depend on an unresolved rule may continue. Do not mark
 a requirement as satisfied solely because the prototype implements it.
 
-## Assignment Review
+## Assignment review
 
 Source: P1 Enunciado, available in Classroom under Act 1.
 Review date: 2026-12-02.
@@ -179,7 +179,7 @@ Status: accepted input alternatives verified; implementation approach pending.
   cooling unit included), at the average price of diesel (Gasóleo A) at the stations of Mataró, where the
   trucks refuel, read from the official service of the Ministry for the Ecological Transition (Geoportal de
   Gasolineras, `energia.serviciosmin.gob.es`). A run keeps the price of the moment it starts. Its sales are those of the orders it serves
-  (quantity x sale price of each line), its profit the sales minus the diesel, and its lost sales those of the
+  (quantity × sale price of each line), its profit the sales minus the diesel, and its lost sales those of the
   orders no truck can serve. When the Ministry's service is unavailable, the last saved prices are used,
   marked as such; before any reading, a reference price (1.45 EUR/L).
 - **Acceptance example:** a run of 8,866.6 km at 32 L/100 km burns 2,837.3 L; at 1.45 EUR/L it costs

@@ -2,11 +2,11 @@
 
 Web interface of SynapLogix, built with React, TypeScript and Vite. It covers the six screens of section 5.5 of the project report plus a dedicated map screen, shows the routes on a Leaflet map over an OpenFreeMap vector base map and animates them with a truck simulator.
 
-**Delivery area: all of mainland Spain.** Andorra and Portugal are not served: the destination catalog has the 47 destinations in mainland Spain, the scenario generator only uses them, and imported orders for any other destination are rejected as unknown.
+**Delivery area: all of mainland Spain.** Andorra and Portugal are not served: the destination catalogue has the 47 destinations in mainland Spain, the scenario generator only uses them, and imported orders for any other destination are rejected as unknown.
 
 The interface is available in **Spanish (default)** and **English**, in **dark mode (default)** and light mode, with the SynapLogix identity: an Apple-style layout on frosted glass, built only from the four corporate colours (see [Visual style](#visual-style)).
 
-The app runs today **without the backend**. A mock service layer returns the same entities and endpoints as the planned FastAPI API, and an in-browser port of the calculation core solves the routes. Connecting the real API only means changing one environment variable.
+The app works with the FastAPI backend or **without it** (demo mode). In demo mode a mock service layer returns the same entities and endpoints as the API, and an in-browser port of the calculation core solves the routes. Switching between them only means changing one environment variable.
 
 ## Getting started
 
@@ -42,18 +42,18 @@ npm run dev               # http://localhost:5173
 | Path | Screen | Use cases | What it does |
 |------|--------|-----------|--------------|
 | `/` | Home | — | Latest run with its KPIs, scenarios, current fleet and quick access to Optimize |
-| `/datos` | Data | CU-01, CU-02 | Scenarios and their orders; CSV/Excel import with row-by-row validation errors; synthetic scenario generator with seed (S1-S3 templates); product and destination catalog |
+| `/datos` | Data | CU-01, CU-02 | Scenarios and their orders; CSV/Excel import with row-by-row validation errors; synthetic scenario generator with seed (S1-S3 templates); product and destination catalogue |
 | `/flota` | Fleet | CU-04 | Capacity, average speed, diesel consumption (L/100 km, with the cost per km it gives at today's diesel price) and optional driving-hours limit (ERR-08 validation); saved configurations |
 | `/optimizacion` | Optimization | CU-05 | Scenario, algorithm (Clarke-Wright, OR-Tools, Metaheuristic), time limit and progress bar |
 | `/resultados/:runId` | Results | CU-06, CU-08 | KPIs, validator outcome, routes and stops table, infeasible orders with their reason, CSV export, and a link to the map |
-| `/mapa/:runId` | Map | CU-06 | Full-height map with one color per route and the truck simulator |
+| `/mapa/:runId` | Map | CU-06 | Full-height map with one colour per route and the truck simulator |
 | `/comparar` | Compare | CU-07 | 2 to 4 saved runs side by side, best value per indicator, difference from the reference and charts |
 
 ### Map and simulator
 
 The map and the simulator have their own screen (`/mapa`), opened from Results or from the navigation bar. Results stays light (indicators and tables only), and the map only loads when it is opened. A finished run never changes, so it is loaded once and kept in the cache: moving between Results, Map and Compare does not call the API again.
 
-The simulator plays the trucks of a run in simulated time: play, pause, restart, speed (1 to 24 simulated hours per second) and a time slider. Each truck leaves Mataró at its departure time, reaches each stop at its estimated arrival and returns to Mataró. Between two points its position is interpolated linearly in time. The trucks move at the full frame rate on their own map pane, outside React. Each truck is a dark disc ringed in its route's color with the Fleet screen's truck icon, an arrow pointing where it is heading and its truck number; the central depot in Mataró shows the SynapLogix app icon; the clock, the slider and the side panel refresh five times per second. The side panel shows, for each truck, its status, delivered stops, next stop, estimated arrival and expiry margin, in orange below 6 hours. Clicking a route, a truck or a table row selects it on the map.
+The simulator plays the trucks of a run in simulated time: play, pause, restart, speed (1 to 24 simulated hours per second) and a time slider. Each truck leaves Mataró at its departure time, reaches each stop at its estimated arrival and returns to Mataró. Between two points its position is interpolated linearly in time. The trucks move at the full frame rate on their own map pane, outside React. Each truck is a dark disc ringed in its route's colour with the Fleet screen's truck icon, an arrow pointing where it is heading and its truck number; the central depot in Mataró shows the SynapLogix app icon; the clock, the slider and the side panel refresh five times per second. The side panel shows, for each truck, its status, delivered stops, next stop, estimated arrival and expiry margin, in orange below 6 hours. Clicking a route, a truck or a table row selects it on the map.
 
 **Routes on the roads.** Every route is drawn on its real road path, and each truck of the simulator moves along that path (`src/lib/roads.ts`, `src/features/map/useRoadTimelines.ts`):
 
@@ -79,7 +79,7 @@ The interface follows the look of Apple's websites (large, tight headlines, neut
 
 Status colours (`--ok`, `--warn`, `--danger`) are used only for states, always with a word. Route colours on the map and in the tables are a separate data palette, generated so that up to hundreds of routes stay distinguishable; the first one is the logo blue.
 
-**Logo.** `src/components/Logo.tsx` shows the official full logo (mark, "SynapLogix" and the tagline "Intelligent routes. Smarter Logistics.") once, small, in the navigation bar: 36 px tall on phones and 44 px from 640 px up. `public/brand/synaplogix-logo-light.png` (black ink, light theme) and `synaplogix-logo-dark.png` (white ink, dark theme) are exported from the official `SynapLogixLogoAndTagline*.png`: framed on the exact outline of the artwork, given a transparent background and scaled to 3x the size shown, with the artwork and its colours unchanged.
+**Logo.** `src/components/Logo.tsx` shows the official full logo (mark, "SynapLogix" and the tagline "Intelligent routes. Smarter Logistics.") once, small, in the navigation bar: 33 px tall on phones, 44 px from 640 px up and 40 px in the single-row bar from 1536 px. `public/brand/synaplogix-logo-light.png` (black ink, light theme) and `synaplogix-logo-dark.png` (white ink, dark theme) are exported from the official `SynapLogixLogoAndTagline*.png`: framed on the exact outline of the artwork, given a transparent background and scaled to 3x the size shown, with the artwork and its colours unchanged.
 
 **Favicon and app icons.** The official mark on Synap Black, so it reads on light and dark browser tabs: `public/favicon.ico` (16, 32 and 48 px), `public/brand/favicon-16.png` and `favicon-32.png` (one file per size so the browser never shrinks a large image; at these two sizes the strokes are slightly thickened before scaling so the brain does not turn grey), `synaplogix-app-icon.png` (180 px, iOS home screen) and, in `public/site.webmanifest`, 192 and 512 px icons plus a maskable 512 px icon with the mark inside the 80 % safe circle for Android. The files in `public/brand` are exported from the official `SynapLogixLogo*.png`: only cropped, scaled and given a transparent background, with the artwork and its colours unchanged.
 
@@ -110,7 +110,7 @@ pages ──► features ──► hooks (TanStack Query) ──► services ─
 
 ```
 frontend/
-├─ e2e/                      Playwright acceptance tests (PA-01, PA-05)
+├─ e2e/                      Playwright tests: acceptance (PA-01, PA-05), every screen and the layout
 ├─ public/brand/             official logo (light and dark), favicons and app icons
 ├─ scripts/
 │  └─ build_mock_fixtures.py builds the mock fixtures with backend/synaplogix
@@ -125,14 +125,13 @@ frontend/
    ├─ components/            UI kit (glass cards, buttons, inputs…), virtualized DataTable, logo
    ├─ hooks/                 TanStack Query hooks
    ├─ i18n/                  es.ts (source of keys), en.ts, translate and number/date formatters
-   ├─ lib/                   simulator model, CSV export
+   ├─ lib/                   simulator model, road paths, Mataró clock, CSV export
    ├─ services/
    │  ├─ api/                HTTP client and one call per endpoint
    │  ├─ mocks/              mock API, scenario generator, fixtures and solver (Web Worker)
    │  ├─ types.ts            the service contract
    │  └─ index.ts            chooses mocks or HTTP
    ├─ styles/                Tailwind and theme tokens
-   ├─ test/                  Vitest setup
    └─ types/                 entities and API shapes
 ```
 
@@ -178,14 +177,14 @@ The HTTP client calls these endpoints. Bodies and responses use the entities of 
 1. Implement the endpoints of the table above in FastAPI, with the bodies and responses of `src/types/api.ts` (snake_case, naive ISO date-times). The data comes from the class database BDIADelivery on SQL Server ([database/README.md](../database/README.md)); its Spanish tables map to these entities as described in [docs/data/schema-mapping.md](../docs/data/schema-mapping.md).
 2. Allow the frontend's origin in CORS (`http://localhost:5173` in development).
 3. In `frontend/.env`, set `VITE_USE_MOCKS=false` and `VITE_API_URL` to the API address, and restart `npm run dev`.
-4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. Against the real backend, `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` drives every endpoint and flow through this client, so every response is validated with `schemas.ts`; it leaves the database as it was. The mock service is the reference behaviour: catalog imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
+4. Check the contract: `npm test` runs `src/services/contract.test.ts`, which checks that the mock service returns exactly the shapes of `schemas.ts` and that the client calls every endpoint with the right method, path, query and body. Against the real backend, `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` drives every endpoint and flow through this client, so every response is validated with `schemas.ts`; it leaves the database as it was. The mock service is the reference behaviour: catalogue imports add and update by id without deleting, `POST /optimize` returns at once and `GET /results/{run_id}` reports `progress` until `done`.
 5. Optionally return `geometry` (the OSRM road path) in `RunDetail.routes`; without it the map fetches the road paths from the public OSRM servers.
 
 ## Mock mode
 
 With `VITE_USE_MOCKS=true` the app works on its own:
 
-- **Fixtures** come from the Python core: the 47 mainland provincial capitals and Mataró (`data/destinations.csv`), the product catalog and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`. S1 was generated on 12 November 2026; as the application plans from now, its orders are moved to today and yesterday (the same days relative to each other), so its plan is the report's one.
+- **Fixtures** come from the Python core: the 47 mainland provincial capitals and Mataró (`data/destinations.csv`), the product catalogue and scenario S1 (50 orders, seed 101), written by `scripts/build_mock_fixtures.py`. S1 was generated on 12 November 2026; as the application plans from now, its orders are moved to today and yesterday (the same days relative to each other), so its plan is the report's one.
 - **Fuel prices** are a demo reading (diesel at 1.45 EUR/L and the other fuels), marked as reference data: demo mode has no connection to the Ministry's service.
 - **Solver.** `services/mocks/solver/core.ts` is a port of `backend/synaplogix/routing.py` and `models.py`: date rules, infeasible orders, Clarke-Wright, simulated annealing, validator and KPIs. It runs in a Web Worker so the interface stays responsive. Clarke-Wright reproduces the Python core on S1 (24 trucks, 35,994.2 km, €39,593.58); a unit test checks it against `reference_s1.json`. Python and JavaScript can differ in the last digit of sin/cos, so both treat lengths closer than 1e-9 km as a tie and keep the first candidate; the test still compares routes regardless of direction as a safety net. The simulated annealing uses the same moves but its own random generator, so its results can differ slightly from Python.
 - **OR-Tools** cannot run in the browser. In mock mode it runs the metaheuristic, and the results screen says so.
@@ -199,7 +198,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 | Tailwind CSS v4 with CSS variables for the theme | CSS Modules, a component library | Glass effects and dark/light themes with little code; no visual style imposed by a library |
 | TanStack Query for server data | Redux, plain `useEffect` | Caching, loading and error states and polling come built in |
 | Zustand for interface state | React Context | Small, and persists theme, language and last selection |
-| Own typed i18n (`es.ts`, `en.ts`) | i18next | Two languages and about 220 keys: a typed dictionary catches missing keys at compile time with no dependency |
+| Own typed i18n (`es.ts`, `en.ts`) | i18next | Two languages and about 280 keys: a typed dictionary catches missing keys at compile time with no dependency |
 | Zod schemas as the source of the types | Hand-written interfaces | One definition both validates data and types the code |
 | Polling `GET /results/{run_id}` for progress | Server-sent events, WebSocket | Simplest to implement in FastAPI; one request per second is negligible |
 | Mock solver ported from the Python core, in a Web Worker | Hand-written result fixtures | Any scenario or fleet can be optimized in the demo (scenario E2) and the numbers match the backend |
@@ -213,7 +212,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 ## Tests
 
 - **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`). `services/api/live.test.ts` runs the same client against the real backend when `VITE_LIVE_API` is set, and is skipped otherwise.
-- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalog and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error; and `e2e/layout.spec.ts`, which opens every screen at 320, 375, 768, 1280 and 1536 px and fails if anything sticks out of the window or out of its box (card, pane, button or link). All run against the dev server in mock mode.
+- **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalogue and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error; and `e2e/layout.spec.ts`, which opens every screen at 320, 375, 768, 1280 and 1536 px and fails if anything sticks out of the window or out of its box (card, pane, button or link). All run against the dev server in mock mode.
 
 ## Pending
 
