@@ -5,15 +5,16 @@
 Define the delivery-planning requirements for SynapLogix and how each
 requirement will be verified.
 
-The existing implementation and project report are drafts. Requirements
-must be checked against the assignment and recorded teacher clarifications.
+The implementation and the project report describe the current prototype.
+Requirements must still be checked against the assignment and recorded
+teacher clarifications.
 
 ## Initial working scope
 
 The agreed geographic scope is Spain. The current prototype supports
 deliveries within mainland Spain.
 
-The first integrated workflow will allow a user to:
+The integrated workflow allows a user to:
 
 1. Import a small delivery dataset.
 2. Validate products, destinations, orders and order lines.
@@ -22,8 +23,8 @@ The first integrated workflow will allow a user to:
 5. Validate the resulting routes independently.
 6. Inspect and export the results.
 
-Development can begin with synthetic datasets and file-backed storage
-while the corrected teacher dataset is unavailable.
+The prototype works with synthetic scenarios and with the class database
+BDIADelivery on SQL Server 2022 (decision DEC-10).
 
 ## Requirements review
 
@@ -160,8 +161,9 @@ The destination is processed for delivery planning.
 
 **Related requirement:** REQ-08.
 
-**Source:** P1 Enunciado, “Supuestos a tener en cuenta”,
-“Información de entrada”, “Destinos de reparto”.
+**Source:** P1 Enunciado (the brief), sections “Supuestos a tener en cuenta”
+(assumptions to take into account), “Información de entrada” (input
+information) and “Destinos de reparto” (delivery destinations).
 
 **Status:** partially specified. Full acceptance remains pending until
 the handling policy is agreed. Rejecting all distance-only inputs does

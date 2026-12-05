@@ -1,0 +1,55 @@
+// Figure 1. Use case diagram of SynapLogix (Graphviz source; PNG with docs/diagrams/render.mjs).
+// Laid out by hand (neato with fixed positions, in inches): primary actors on the left, the secondary actor and
+// the external systems on the right. Dashed arrows are «include» and «extend» relations.
+digraph usecases {
+  graph [layout=neato, splines=line, fontname="Helvetica", fontsize=16, labelloc=b,
+         label="Figure 1. Use case diagram of SynapLogix", pad=0.4, bgcolor="white"];
+  node  [fontname="Helvetica", fontsize=13];
+  edge  [color="#555555", penwidth=1.2, dir=none];
+
+  // The system boundary, drawn first so the use cases sit on top of it.
+  system [shape=box, style="rounded", color="#3AA7FF", penwidth=2, fontsize=15, label="SynapLogix", labelloc=t,
+          fixedsize=true, width=6.9, height=7.0, pos="5.3,3.2!"];
+
+  node [shape=box, style="rounded,filled", fillcolor="#E8F4FF", color="#3AA7FF", penwidth=1.4, margin="0.2,0.08"];
+  admin      [label="«actor»\nData administrator", pos="0,5.55!"];
+  planner    [label="«actor»\nLogistics planner", pos="0,2.2!"];
+  management [label="«actor»\nManagement", pos="10.5,1.75!"];
+
+  node [fillcolor="#F2F2F2", color="#555555"];
+  ministry [label="«external system»\nFuel price service\n(Ministry for the\nEcological Transition)", pos="10.5,4.6!"];
+  osrm     [label="«external system»\nRoad routing\n(public OSRM servers)", pos="10.5,0.35!"];
+
+  node [shape=ellipse, style="filled", fillcolor="white", color="#333333", penwidth=1.2, fixedsize=true, width=2.9, height=0.55];
+  cu01 [label="CU-01 Import data", pos="3.6,6.0!"];
+  cu02 [label="CU-02 Generate a\nsynthetic scenario", pos="3.6,5.1!", height=0.7];
+  cu04 [label="CU-04 Configure the fleet", pos="3.6,4.1!"];
+  cu05 [label="CU-05 Optimise routes", pos="3.6,3.2!"];
+  cu07 [label="CU-07 Compare scenarios", pos="3.6,2.2!"];
+  cu06 [label="CU-06 View results", pos="3.6,1.3!"];
+  cu08 [label="CU-08 Export results", pos="3.6,0.4!"];
+  cu03 [label="CU-03 Calculate the\ndistance matrix", pos="7.1,3.2!", width=2.6, height=0.7];
+
+  node [shape=plaintext, style="", fontsize=11, width=0, height=0, margin=0];
+  include  [label="«include»", pos="5.42,3.04!"];
+  extend07 [label="«extend»", pos="4.08,1.75!"];
+  extend08 [label="«extend»", pos="4.08,0.85!"];
+
+  admin -> cu01;
+  admin -> cu02;
+  planner -> cu04;
+  planner -> cu05;
+  planner -> cu07;
+  planner -> cu06;
+  planner -> cu08;
+  cu06 -> management;
+  cu07 -> management;
+  cu04 -> ministry;
+  cu05 -> ministry;
+  cu06 -> osrm;
+
+  edge [style=dashed, dir=forward, arrowhead=vee];
+  cu05 -> cu03;
+  cu07 -> cu06;
+  cu08 -> cu06;
+}

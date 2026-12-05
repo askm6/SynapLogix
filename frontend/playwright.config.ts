@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** Acceptance tests (PA-01 to PA-06 of the project report) run against the dev server in mock mode. */
+/** Acceptance tests (PA-01 to PA-05 of the project report) run against the dev server in mock mode. */
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
