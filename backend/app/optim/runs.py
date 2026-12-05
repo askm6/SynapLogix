@@ -32,6 +32,16 @@ from typing import TypeVar
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
+from synaplogix.data import DEPOT
+from synaplogix.models import Destination, Fleet, Order, Product
+from synaplogix.routing import (
+    DOES_NOT_FIT,
+    Instance,
+    clarke_wright,
+    simulated_annealing,
+    truck_lower_bound,
+    validate_solution,
+)
 
 from app.api.catalog import catalog_destinations, catalog_products
 from app.db import scenarios
@@ -43,19 +53,9 @@ from app.db.models import (
     Ruta,
 )
 from app.db.session import get_engine
+from app.optim.distances import DistanceProvider, HaversineProvider
 from app.optim.ortools_vrp import solve_ortools
 from app.services.fuel_prices import fuel_prices
-from synaplogix.data import DEPOT
-from synaplogix.models import Destination, Fleet, Order, Product
-from synaplogix.routing import (
-    DOES_NOT_FIT,
-    Instance,
-    clarke_wright,
-    distance_matrix,
-    simulated_annealing,
-    truck_lower_bound,
-    validate_solution,
-)
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -161,12 +161,30 @@ class Solution:
     revenue: dict[str, float] = field(default_factory=dict)  # sales of each order
 
 
-def solve(problem: Problem, algorithm: str, seconds: float, seed: int | None = None,
-          on_progress: Callable[[float], None] = lambda fraction: None) -> Solution:
-    """Section 4.3, steps 3 to 6. Progress: 2 % after the feasibility check, 5 to 100 % during the search."""
+def solve(
+    problem: Problem,
+    algorithm: str,
+    seconds: float,
+    seed: int | None = None,
+    on_progress: Callable[[float], None] = lambda fraction: None,
+    *,
+    distance_provider: DistanceProvider | None = None,
+) -> Solution:
+    """Solve and validate using one shared distance matrix."""
     started = time.perf_counter()
-    inst = Instance.build(problem.orders, problem.products, distance_matrix(problem.destinations), problem.fleet,
-                          problem.not_before)
+    provider = (
+        distance_provider
+        if distance_provider is not None
+        else HaversineProvider()
+    )
+    distances = provider.build(problem.destinations)
+    inst = Instance.build(
+        problem.orders,
+        problem.products,
+        distances,
+        problem.fleet,
+        problem.not_before,
+    )
     infeasible = inst.infeasible_orders()
     feasible = [o.id for o in problem.orders if o.id not in infeasible]
     on_progress(0.02)
