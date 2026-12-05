@@ -26,13 +26,13 @@ digraph architecture {
   node [style="rounded", fillcolor="white"];
   api [label="REST API · FastAPI + Pydantic · uvicorn\n/health /products /destinations /scenarios\n/orders /fleet /fuel-prices /optimize /results\nOpenAPI docs at /docs · runs in Docker", pos="3.0,8.95!"];
   fuel [label="Fuel prices of Mataró\nread every 15 min,\nsaved when they change", pos="7.85,8.95!"];
-  runs [label="Optimization runs\n(app/optim): queue,\nworker thread, OR-Tools\nmodel, Mataró time", pos="7.45,6.95!"];
+  runs [label="Optimization runs\n(app/optim): queue,\nworker thread, OR-Tools\nmodel, Mataró time,\ndiesel, sales, profit", pos="7.45,6.95!"];
 
   data       [label="Data module\n(validation,\nsynthetic scenarios)", pos="2.6,7.3!"];
   dates      [label="Date rules\n(ready date, expiry)", pos="2.6,6.2!"];
   distances  [label="Distances\n(Haversine × 1.25)", pos="4.95,7.35!"];
   optimizer  [label="Optimiser\nClarke-Wright (numpy)\nsimulated annealing\nindependent validator", pos="4.95,6.2!", style="rounded,filled", fillcolor="#E8F4FF", color="#3AA7FF", penwidth=2.4];
-  indicators [label="Indicators\n(trucks, km, hours, load,\ndiesel, sales, profit)", pos="4.95,5.1!"];
+  indicators [label="Indicators\n(trucks, km, cost, hours,\nload, expiry margin)", pos="4.95,5.1!"];
 
   access [shape=plain, pos="4.9,3.95!", label=<
     <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" STYLE="ROUNDED" COLOR="#333333">
