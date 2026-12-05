@@ -1,5 +1,5 @@
 /**
- * Entities of the data model (section 4.4 of the project report), in snake_case exactly as the
+ * Entities of the API contract (frontend/README.md), in snake_case exactly as the
  * FastAPI backend serializes them. Zod schemas validate imported files and API responses;
  * the TypeScript types are inferred from them so there is a single source of truth.
  */

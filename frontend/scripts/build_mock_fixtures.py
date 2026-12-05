@@ -1,6 +1,6 @@
 """Build the frontend mock fixtures from the Python calculation core (backend/synaplogix).
 
-The fixtures use exactly the entities of section 4.4 of the project report (snake_case):
+The fixtures use exactly the entities of the API contract (frontend/README.md, snake_case):
 destinations, products, and scenario S1 (orders and order_lines, seed 101), plus the reference
 KPIs of Clarke-Wright for S1 so the TypeScript mock solver can be checked against the Python core.
 

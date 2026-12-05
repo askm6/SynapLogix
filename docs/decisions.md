@@ -135,8 +135,8 @@ Status: accepted input alternatives verified; implementation approach pending.
   creation scripts.
 - **Agreed interpretation:** the application database is BDIADelivery on
   SQL Server 2022, restored from `BDIADelivery_SQLServer.bak` and run with
-  Docker Compose. It replaces the PostgreSQL database and the data model of
-  section 4.4 planned in the P1 report. The class tables keep their names
+  Docker Compose. It replaces the PostgreSQL database and the data model first
+  planned in section 4.4 of the P1 report, which now describes BDIADelivery. The class tables keep their names
   and columns; the API translates them to the contract of the frontend
   (docs/data/schema-mapping.md), and the tables the application adds go
   through Alembic migrations.
