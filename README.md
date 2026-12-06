@@ -40,7 +40,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
 | REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalogue and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`), the fuel prices of Mataró (`/fuel-prices`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it. Runs in Docker next to SQL Server (`docker compose up`) or with uvicorn on the host |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
-| OSRM | Optional local car-profile distances for API runs. The map draws each route with the public OSRM servers |
+| OSRM | Optional local car-profile distances for API runs. The map identifies schematic local OSRM routes and uses public road paths for other runs |
 
 ### Calculation core
 
@@ -55,7 +55,7 @@ The calculation core lives in `backend/synaplogix`:
 
 ### Web interface
 
-The web interface is in `frontend/` (React, TypeScript and Vite; Leaflet with OpenFreeMap vector tiles drawn by MapLibre GL, and road paths from the public OSRM servers). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
+The web interface is in `frontend/` (React, TypeScript and Vite; Leaflet with OpenFreeMap vector tiles drawn by MapLibre GL, with schematic legs for local OSRM runs and illustrative public road paths for other runs). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
 
 ### Backend and database
 
@@ -204,41 +204,36 @@ Haversine × 1.25. The solver and validator use one directed matrix in km.
 `GET /results/{run_id}` returns the existing `distance_source` for
 completed runs, including the OSRM car profile and matrix fingerprint.
 
-The worker requests one table for the depot and up to 24 unique
-destinations. It fails the run with a reason if OSRM is unreachable, a point
+The worker requests one table for the depot and the unique destinations
+needed for the run. The bundled Catalonia graph allows 25 total points.
+The mainland configuration allows 300 total points. The worker reports
+an error if OSRM is unreachable, a point
 is outside the configured bounds, a connection is missing, or a coordinate
 is invalid or too far from the snapped road. It never switches providers
 after a failure. The table lookup has its own timeout, separate from the
 algorithm search budget. Fleet speed and rest rules still come from the
 optimizer.
 
-Run the API on the Windows host to reach the bundled OSRM service over
-loopback. An API container would need OSRM reachable in its own network
-namespace. Configure `OSRM_PORT` (default 5000) and `OSRM_BOUNDS` (JSON
-array in west, south, east, north order, default `[1.90,41.30,3.00,42.15]`)
-to match the loopback service and its graph. The bounds are a preliminary
-coverage check. `OSRM_SNAP_LIMIT_M` defaults to 100 m and is a configurable
-coordinate quality check. The car profile supplies road distances and
-provides no validation of truck access or restrictions.
+The Compose overlay connects the API to `osrm:5000`. Host-run development
+defaults to loopback and can set `OSRM_HOST` and `OSRM_PORT` in the
+backend environment. Set `OSRM_BOUNDS` to the graph's bounding rectangle
+(west, south, east, north). This is a preliminary check. The worker also
+validates connections and road-access displacement. `OSRM_SNAP_LIMIT_M`
+defaults to 100 m. The car profile supplies road distances. Truck
+access and restrictions have not been validated.
 
 The local graph covers a small Catalonia extract. The 60-order, 25-point
 integration case checks this API path. Nationwide scenarios need a matching
 graph and a separately validated matrix-size and resource budget.
 
-#### Local OSRM setup on Windows
+#### Local demo with Docker Compose
 
-From the repository root, with Docker Desktop running:
+Configure `.env` and restore the database once as described below. With
+Docker Desktop running, prepare the Catalonia graph from the repository root:
 
 ```powershell
 .\scripts\prepare-osrm.ps1
-docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml up -d
-Push-Location backend
-python -m scripts.compare_road_distances --local-osrm-port 5000 --public-road-access
-$env:SYNAPLOGIX_TEST_LOCAL_OSRM = '1'
-python -m pytest -q -s tests/test_run_distance_selection.py
-Remove-Item Env:SYNAPLOGIX_TEST_LOCAL_OSRM
-Pop-Location
-docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml down
+docker compose --env-file .env --env-file .osrm-local/compose.env -f docker-compose.yml -f compose.osrm.yml up -d --build
 ```
 
 Preparation downloads the Catalonia PBF from Geofabrik and clips it to
@@ -246,14 +241,30 @@ Preparation downloads the Catalonia PBF from Geofabrik and clips it to
 free. The clip and car-profile CH graph are prepared under a 2.25 GiB
 container memory limit. The map, checksums, graph, version information and
 Compose environment file stay under the ignored `.osrm-local/` directory.
-The graph is reused for identical inputs. Run the preparation with
-`-RefreshMap` to fetch a new snapshot, then run `up -d` again to mount the
-new graph. SQL Server and the main Compose project are separate.
+Open `http://localhost:5173`. The browser calls the same origin at
+`/api`. Nginx forwards those calls to `api:8000`. The API connects to
+`db:1433` and `osrm:5000` on the Compose network. Stop the demo using the
+same Compose options and `down`. The SQL Server volume and graph stay
+available between starts. This setup is for local use.
+
+For mainland Spain use `.\scripts\prepare-osrm.ps1 -Region Peninsula`
+and replace `.osrm-local/compose.env` with
+`.osrm-local/compose.peninsula.env` in the start command. The preparation
+stores both graphs separately and clips the Spain extract with an offshore
+polygon that excludes the Canary and Balearic archipelagos and North African
+territories. Reserve 25 GiB of disk and 12 GiB of Docker RAM. The preflight
+checks run before the download. The national graph and the 262-point
+`GEN0003` matrix still need to be verified on a machine with those resources.
+
+The script reuses a graph for identical inputs. Use `-RefreshMap` to fetch a
+new snapshot, then run `up -d` again to mount the selected graph.
 
 The local HTTP service provides both `/table` and `/route`. The table
 uses distances in metres before conversion to kilometres in the comparison.
-The geographic clip can affect routes near its border. The current web map
-continues to use its existing route sources.
+The clip can affect routes near its border. The optimisation form chooses
+the provider and the result and CSV report its provenance. For local OSRM
+runs the map labels its lines as schematic and skips public road lookups.
+For Haversine runs the displayed road line, when available, is illustrative.
 
 With `--public-road-access`, both providers use the same coordinate
 overrides in `backend/tests/fixtures/osrm/public_road_access.json`.
@@ -272,7 +283,7 @@ You need Docker Desktop and the class backup `BDIADelivery_SQLServer.bak`. Every
 ```bash
 cp .env.example .env                 # then set MSSQL_SA_PASSWORD to a strong password
 cp <path>/BDIADelivery_SQLServer.bak database/backups/
-docker compose up -d --build         # SQL Server 2022 on port 1433 and the API on API_PORT (8000)
+docker compose up -d --build         # SQL Server 2022 on port 1433, the API on port 8000 and the frontend on port 5173
 python backend/scripts/restore_class_db.py   # first time only: restores BDIADelivery and applies the migrations
 python backend/scripts/verify_class_db.py    # optional: checks that it is the complete and correct class database
 ```

@@ -208,11 +208,11 @@ def test_selection_and_existing_default(
 ) -> None:
     calls: list[str] = []
 
-    def table(port: int, path: str) -> dict[str, Any]:
+    def table(host: str, port: int, path: str, **options: Any) -> dict[str, Any]:
         calls.append(path)
         return _table(path)
 
-    monkeypatch.setattr(runs, "request_local_table", table)
+    monkeypatch.setattr(runs, "request_osrm_table", table)
     for selection in ({}, {"distance_provider": "haversine"}):
         detail = _run(client, **selection)
         _assert_done(detail, "haversine")
@@ -262,7 +262,7 @@ def test_failed_osrm_runs_do_not_switch_provider(
         problem.orders[0] = replace(problem.orders[0], destination="EXTRA")
     calls: list[str] = []
 
-    def table(port: int, path: str) -> dict[str, Any]:
+    def table(host: str, port: int, path: str, **options: Any) -> dict[str, Any]:
         calls.append(path)
         if failure == "unreachable":
             raise OsrmMatrixError("Local OSRM request failed or timed out")
@@ -273,7 +273,7 @@ def test_failed_osrm_runs_do_not_switch_provider(
             payload["sources"][0]["distance"] = 101
         return payload
 
-    monkeypatch.setattr(runs, "request_local_table", table)
+    monkeypatch.setattr(runs, "request_osrm_table", table)
     detail = _run(client, distance_provider="osrm")
     assert detail["status"] == "failed"
     assert message in detail["error"]
@@ -291,13 +291,13 @@ def test_all_algorithms_with_real_25_point_table(
 ) -> None:
     tables: list[dict[str, Any]] = []
 
-    def table(port: int, path: str) -> object:
+    def table(host: str, port: int, path: str, **options: Any) -> object:
         payload = request_local_table(port, path)
         assert isinstance(payload, dict)
         tables.append(payload)
         return payload
 
-    monkeypatch.setattr(runs, "request_local_table", table)
+    monkeypatch.setattr(runs, "request_osrm_table", table)
     fingerprints = set()
     for algorithm in ALGORITHMS:
         for provider in ("haversine", "osrm"):

@@ -363,7 +363,7 @@ export function RouteMap({
         <BaseMap />
         <WheelZoomOnFocus />
         <FitBounds bounds={bounds} />
-        <RoutingAttribution />
+        {timelines.some((timeline) => timeline.road) && <RoutingAttribution />}
         <StaticLayers
           timelines={timelines}
           failed={failed}

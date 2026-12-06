@@ -1,5 +1,8 @@
 # Prepare a reproducible local OSRM graph without starting the service.
-param([switch]$RefreshMap)
+param(
+    [switch]$RefreshMap,
+    [ValidateSet('Catalonia', 'Peninsula')][string]$Region = 'Catalonia'
+)
 
 $ErrorActionPreference = 'Stop'
 $repository = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -13,6 +16,44 @@ $osrmImage = 'ghcr.io/project-osrm/osrm-backend:v6.0.0'
 $clipImage = 'debian:bookworm-slim'
 $memoryLimit = '2304m'
 $cpuLimit = '4'
+$mapName = 'cataluna'
+$downloadLimit = 360000000
+$minDisk = 4GB
+$minDockerMemory = 3GB
+$memoryMiB = 2304
+$polygon = $null
+$clipOptions = "-b=$bbox --complete-ways --hash-memory=1450"
+if ($Region -eq 'Peninsula') {
+    $sourceUrl = 'https://download.geofabrik.de/europe/spain/spain-latest.osm.pbf'
+    $mapName = 'spain'
+    $mapRecord = Join-Path $dataRoot 'map-peninsula.json'
+    $bbox = '-9.65,35.95,4.00,44.30'
+    $downloadLimit = 1800000000
+    $minDisk = 25GB
+    $minDockerMemory = 12GB
+    $memoryMiB = 10240
+    $memoryLimit = "${memoryMiB}m"
+    $clipOptions = '-B=/data/peninsula.poly --complete-ways --hash-memory=1450'
+    # Offshore boundary follows the mainland coast on the Mediterranean side,
+    # leaving out the Balearics, Canaries and North African territories.
+    $polygon = @'
+mainland-spain
+1
+    -9.65 35.95
+    -5.00 35.95
+    -2.20 36.10
+     0.40 37.50
+     0.45 39.60
+     1.20 40.50
+     3.45 41.65
+     4.00 42.40
+     4.00 44.30
+    -9.65 44.30
+    -9.65 35.95
+END
+END
+'@
+}
 
 function Invoke-Docker {
     & docker @args
@@ -22,12 +63,13 @@ function Invoke-Docker {
 }
 
 $disk = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($repository))
-if ($disk.AvailableFreeSpace -lt 4GB) {
-    throw 'Reserve at least 4 GiB of free disk space for the OSRM experiment.'
+if ($disk.AvailableFreeSpace -lt $minDisk) {
+    throw "Reserve at least $($minDisk / 1GB) GiB of disk for $Region."
 }
 $dockerMemory = [long](Invoke-Docker info --format '{{.MemTotal}}')
-if ($dockerMemory -lt 3GB) {
-    throw 'Docker needs at least 3 GiB of total RAM for this preparation.'
+if ($dockerMemory -lt $minDockerMemory) {
+    throw ("$Region needs $($minDockerMemory / 1GB) GiB of Docker RAM. " +
+        'The check stopped before downloading or processing the map.')
 }
 
 $available = Invoke-Docker run --rm --network none $clipImage `
@@ -36,8 +78,8 @@ if ($available -notmatch 'MemAvailable:\s+(\d+)') {
     throw 'Could not verify available memory in Docker.'
 }
 $availableMiB = [math]::Floor([double]$Matches[1] / 1024)
-if ($availableMiB -lt 2304) {
-    throw "Docker has only $availableMiB MiB available. Need 2304 MiB."
+if ($availableMiB -lt $memoryMiB) {
+    throw "Docker has only $availableMiB MiB available. Need $memoryMiB MiB."
 }
 Write-Output "Docker available memory: $availableMiB MiB."
 
@@ -53,14 +95,14 @@ New-Item -ItemType Directory -Force -Path $maps, $graphs | Out-Null
 if ($RefreshMap -or -not (Test-Path -LiteralPath $mapRecord)) {
     $download = Join-Path $maps ('map-' + [guid]::NewGuid().ToString('N') + '.part')
     try {
-        Write-Output 'Downloading the Catalonia extract from Geofabrik.'
+        Write-Output "Downloading the $Region extract from Geofabrik."
         & curl.exe --fail --location --silent --show-error `
-            --max-filesize 360000000 --output $download $sourceUrl
+            --max-filesize $downloadLimit --output $download $sourceUrl
         if ($LASTEXITCODE -ne 0) {
             throw "Map download failed with exit code $LASTEXITCODE."
         }
         $checksum = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash
-        $mapPath = Join-Path $maps ("cataluna-$checksum.osm.pbf")
+        $mapPath = Join-Path $maps ("$mapName-$checksum.osm.pbf")
         if (-not (Test-Path -LiteralPath $mapPath)) {
             Move-Item -LiteralPath $download -Destination $mapPath
         }
@@ -80,7 +122,7 @@ if ($RefreshMap -or -not (Test-Path -LiteralPath $mapRecord)) {
 $map = Get-Content -LiteralPath $mapRecord -Raw -Encoding UTF8 |
     ConvertFrom-Json
 if ($map.sha256 -notmatch '^[a-fA-F0-9]{64}$' -or
-    $map.file -ne "cataluna-$($map.sha256).osm.pbf") {
+    $map.file -ne "$mapName-$($map.sha256).osm.pbf") {
     throw 'Invalid stored map inventory.'
 }
 $mapPath = Join-Path $maps $map.file
@@ -98,6 +140,10 @@ $recipe = [ordered]@{
     osrm_version = $osrmVersion
     profile = 'car.lua'
     algorithm = 'CH'
+}
+if ($polygon) {
+    $recipe['clip_strategy'] = "osmconvert $clipOptions"
+    $recipe['clip_polygon'] = $polygon -replace '`r', ''
 }
 $recipeJson = $recipe | ConvertTo-Json -Depth 4 -Compress
 $recipeHash = [Security.Cryptography.SHA256]::Create()
@@ -119,11 +165,15 @@ if (-not (Test-Path -LiteralPath $manifest)) {
     $mapMount = "type=bind,source=$mapPath,target=/input.osm.pbf,readonly"
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
-        Write-Output "Clipping Catalonia to $bbox."
+        Write-Output "Clipping $Region ($bbox)."
+        if ($polygon) {
+            $polygon | Set-Content -LiteralPath (Join-Path $staging 'peninsula.poly') `
+                -Encoding ASCII
+        }
         $clipCommand = 'apt-get -qq update && ' +
             'apt-get -qq install -y --no-install-recommends osmctools=0.9-4 && ' +
             'dpkg-query -W osmctools && osmconvert /input.osm.pbf ' +
-            "-b=$bbox --complete-ways --hash-memory=1450 --out-pbf " +
+            "$clipOptions --out-pbf " +
             '-t=/data/clip-tmp -o=/data/experiment.osm.pbf'
         Invoke-Docker run --rm --memory $memoryLimit --cpus $cpuLimit `
             --mount $dataMount --mount $mapMount $clipImageDigest `
@@ -162,10 +212,18 @@ if (-not (Test-Path -LiteralPath $manifest)) {
     }
 }
 
-$config = Join-Path $dataRoot 'compose.env'
-"OSRM_GRAPH_DIR=./.osrm-local/graphs/$fingerprint" |
-    Set-Content -LiteralPath $config -Encoding ASCII
+$configName = if ($Region -eq 'Peninsula') { 'compose.peninsula.env' } else { 'compose.env' }
+$config = Join-Path $dataRoot $configName
+$settings = @("OSRM_GRAPH_DIR=./.osrm-local/graphs/$fingerprint")
+if ($Region -eq 'Peninsula') {
+    $settings += "OSRM_BOUNDS=[$bbox]", 'OSRM_TABLE_SIZE=300',
+        'OSRM_TIMEOUT_S=30', 'OSRM_MAX_RESPONSE_BYTES=4194304',
+        'OSRM_SERVICE_MEMORY=4g'
+}
+$settings | Set-Content -LiteralPath $config -Encoding ASCII
 Write-Output "Graph prepared at $graphPath"
 Write-Output "Map SHA-256: $($map.sha256)"
 Write-Output "OSRM version: $osrmVersion"
-Write-Output 'Start: docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml up -d'
+Write-Output ('Start: docker compose --env-file .env ' +
+    "--env-file .osrm-local/$configName -f docker-compose.yml " +
+    '-f compose.osrm.yml up -d --build')

@@ -71,7 +71,23 @@ export interface OrdersImportRequest {
 }
 
 /** POST /optimize (CU-05). */
+export type DistanceProvider = 'haversine' | 'osrm';
+
+export type DistanceSource =
+  | { provider: 'haversine'; factor: number }
+  | { provider: 'fixed_matrix'; matrix_sha256: string }
+  | {
+      provider: 'osrm';
+      profile: 'car';
+      data_origin: 'fixture' | 'local_osrm';
+      matrix_sha256: string;
+      snap_limit_m: number;
+      max_displacement_m: number;
+      data_version: string | null;
+    };
+
 export interface OptimizeRequest {
+  distance_provider?: DistanceProvider;
   scenario_id: string;
   fleet_id: string;
   algorithm: Algorithm;
@@ -149,6 +165,8 @@ export interface RouteDetail extends Route {
 
 /** GET /results/{run_id}. While running, only status, progress and run are filled. */
 export interface RunDetail {
+  distance_source?: DistanceSource;
+  error?: string;
   run: Run;
   status: RunStatus;
   /** 0 to 1. */

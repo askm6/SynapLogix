@@ -1,4 +1,4 @@
-"""Bounded car-profile distance matrices for the local road experiment."""
+"""Bounded car-profile distance matrices from a configured OSRM service."""
 
 import http.client
 import json
@@ -18,7 +18,6 @@ from app.optim.distances import (
 )
 
 MAX_LOCATIONS = 12  # Comparison command, including the depot.
-MAX_RUN_LOCATIONS = 25  # API runs, including the depot.
 SNAP_LIMIT_M = 100.0
 TIMEOUT_S = 10
 MAX_RESPONSE_BYTES = 256 * 1024
@@ -32,17 +31,27 @@ class OsrmMatrixError(ValueError):
 
 
 def request_local_table(port: int, path: str) -> object:
-    """Contact a loopback port without following redirects."""
-    connection = http.client.HTTPConnection(
-        "127.0.0.1", port, timeout=TIMEOUT_S,
-    )
+    """Keep the original comparison command on loopback."""
+    return request_osrm_table("127.0.0.1", port, path)
+
+
+def request_osrm_table(
+    host: str,
+    port: int,
+    path: str,
+    *,
+    timeout: float = TIMEOUT_S,
+    max_response_bytes: int = MAX_RESPONSE_BYTES,
+) -> object:
+    """Contact the configured OSRM service without following redirects."""
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
         connection.request(
             "GET", path, headers={"User-Agent": "SynapLogix-Experiment/1.0"},
         )
         response = connection.getresponse()
-        body = response.read(MAX_RESPONSE_BYTES + 1)
-        if len(body) > MAX_RESPONSE_BYTES:
+        body = response.read(max_response_bytes + 1)
+        if len(body) > max_response_bytes:
             raise OsrmMatrixError("OSRM table exceeds the response size limit")
         try:
             payload = json.loads(body)

@@ -38,6 +38,7 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
     'estimated_arrival',
     'expiry_margin_h',
     'result_message',
+    ...(detail.distance_source ? ['distance_provider', 'distance_profile'] : []),
   ];
 
   // Same order as the interface: by truck, then by stop.
@@ -68,6 +69,9 @@ export function routesCsv(detail: RunDetail, destinations: Destination[]): strin
       s.estimated_arrival,
       s.expiry_margin_h,
       detail.message ?? '',
+      ...(detail.distance_source
+        ? [detail.distance_source.provider, detail.distance_source.provider === 'osrm' ? 'car' : '']
+        : []),
     ];
   });
   return toCsv([header, ...rows]);
@@ -102,6 +106,11 @@ export function kpisCsv(detail: RunDetail): string {
     ['orders_infeasible', kpis?.orders_infeasible],
     ['computation_time_s', run.computation_time_s],
   ];
+  if (detail.distance_source) {
+    for (const [field, value] of Object.entries(detail.distance_source)) {
+      rows.push([`distance_${field}`, value]);
+    }
+  }
   for (const o of detail.infeasible) rows.push([`infeasible:${o.order_id}`, o.reason]);
   return toCsv(rows);
 }
