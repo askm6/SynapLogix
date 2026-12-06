@@ -22,8 +22,12 @@ trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-# Reuse the local proxy and SPA fallback. Only its listener and upstream differ.
+# Reuse the local proxy and SPA fallback. Keep API redirects relative to Render.
 sed -e "s/listen 8080;/listen 0.0.0.0:$port;/" \
+    -e '/^[[:space:]]*location \/api\/ {/i\
+    location = /api { absolute_redirect off; return 307 /api/docs; }\
+    location = /api/ { absolute_redirect off; return 307 /api/docs; }
+' \
     -e 's|proxy_pass http://api:8000/;|proxy_pass http://127.0.0.1:8000/; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $public_scheme;|' \
     /etc/nginx/synaplogix-server.conf > "$runtime_dir/server.conf"
 cat > "$runtime_dir/nginx.conf" <<EOF
