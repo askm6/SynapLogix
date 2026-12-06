@@ -138,7 +138,9 @@ def truck_lower_bound(inst: Instance, feasible: list[str]) -> int:
 TIE_KM = 1e-9  # lengths closer than this are considered equal
 
 
-def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
+def clarke_wright(
+    inst: Instance, feasible: list[str], *, directed: bool = False,
+) -> list[list[str]]:
     """Savings algorithm: start with one route per order and merge route ends while capacity and
     expiry are respected, in decreasing order of saving s(i, j) = d(0, i) + d(0, j) - d(i, j).
 
@@ -146,19 +148,23 @@ def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
     same additions as plain Python, and sorted stably: the same values in the same order as building and
     sorting the list in Python, with a tenth of the memory (5,000 orders give 12 million pairs)."""
     route_of = {o: [o] for o in feasible}
-    for i, j in _savings_order(inst, feasible):
+    # Reversing a route can change all its costs on a directed matrix.
+    # Join directed route ends in the direction scored by the savings.
+    savings = _directed_savings_order if directed else _savings_order
+    for i, j in savings(inst, feasible):
         ri, rj = route_of[i], route_of[j]
         if ri is rj:
             continue
         candidates = []
         if ri[-1] == i and rj[0] == j:
             candidates.append(ri + rj)
-        if rj[-1] == j and ri[0] == i:
-            candidates.append(rj + ri)
-        if ri[0] == i and rj[0] == j:
-            candidates.append(ri[::-1] + rj)
-        if ri[-1] == i and rj[-1] == j:
-            candidates.append(ri + rj[::-1])
+        if not directed:
+            if rj[-1] == j and ri[0] == i:
+                candidates.append(rj + ri)
+            if ri[0] == i and rj[0] == j:
+                candidates.append(ri[::-1] + rj)
+            if ri[-1] == i and rj[-1] == j:
+                candidates.append(ri + rj[::-1])
         best = None
         for c in candidates:
             ok, km, _ = inst.evaluate(c)
@@ -176,6 +182,26 @@ def clarke_wright(inst: Instance, feasible: list[str]) -> list[list[str]]:
             seen.add(id(r))
             unique.append(r)
     return unique
+
+
+def _directed_savings_order(
+    inst: Instance, feasible: list[str],
+) -> Iterator[tuple[str, str]]:
+    """Rank both orientations using the two depot legs a join replaces."""
+    distances, destinations = inst.dist, inst.destination
+    candidates = []
+    for tail in feasible:
+        a = destinations[tail]
+        for head in feasible:
+            if tail == head:
+                continue
+            b = destinations[head]
+            saving = distances[a, DEPOT] + distances[DEPOT, b] - distances[a, b]
+            if saving > 0:
+                candidates.append((saving, tail, head))
+    candidates.sort(key=lambda candidate: candidate[0], reverse=True)
+    for _, tail, head in candidates:
+        yield tail, head
 
 
 def _savings_order(inst: Instance, feasible: list[str], chunk: int = 1 << 16) -> Iterator[tuple[str, str]]:

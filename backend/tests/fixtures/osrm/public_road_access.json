@@ -1,0 +1,62 @@
+{
+  "D000": {
+    "coordinates": [
+      41.540673,
+      2.447997
+    ],
+    "osm_way": 35318060,
+    "road": "Baixada de les Figueretes",
+    "highway": "residential",
+    "reason": "Residential street in Mataro near the synthetic depot."
+  },
+  "A": {
+    "coordinates": [
+      41.651147,
+      2.16887
+    ],
+    "osm_way": 108855302,
+    "road": "Carrer de la Font dels Enamorats",
+    "highway": "residential",
+    "reason": "Nearby residential street north of the original point."
+  },
+  "B": {
+    "coordinates": [
+      41.605866,
+      2.620025
+    ],
+    "osm_way": 1086931131,
+    "road": "Carrer de Joan Coromines",
+    "highway": "residential",
+    "reason": "Nearby residential street away from the motorway carriageway."
+  },
+  "C": {
+    "coordinates": [
+      41.747757,
+      2.746079
+    ],
+    "osm_way": 174900514,
+    "road": "Unnamed service road",
+    "highway": "service",
+    "reason": "Nearby service road explicitly mapped as open to motor vehicles; surface is ground."
+  },
+  "D": {
+    "coordinates": [
+      41.551189,
+      2.110007
+    ],
+    "osm_way": 663316342,
+    "road": "Carrer de Manaut",
+    "highway": "residential",
+    "reason": "Nearby residential street."
+  },
+  "E": {
+    "coordinates": [
+      41.995286,
+      2.825473
+    ],
+    "osm_way": 61947824,
+    "road": "Carrer de Pedret",
+    "highway": "tertiary",
+    "reason": "Nearby paved tertiary street in Girona."
+  }
+}

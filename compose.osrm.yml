@@ -1,0 +1,22 @@
+name: synaplogix-osrm
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command:
+      - osrm-routed
+      - --algorithm
+      - ch
+      - --threads
+      - "4"
+      - --max-table-size
+      - "12"
+      - /data/experiment.osrm
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - type: bind
+        source: ${OSRM_GRAPH_DIR:?Run scripts/prepare-osrm.ps1 first}
+        target: /data
+        read_only: true
+    mem_limit: 1536m
