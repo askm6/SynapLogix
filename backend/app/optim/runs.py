@@ -247,7 +247,11 @@ def solve(
     infeasible = inst.infeasible_orders()
     feasible = [o.id for o in problem.orders if o.id not in infeasible]
     on_progress(0.02)
-    routes = clarke_wright(inst, feasible)
+    directed = not isinstance(distance_source, HaversineSource) and any(
+        km != distances[target, origin]
+        for (origin, target), km in distances.items()
+    )
+    routes = clarke_wright(inst, feasible, directed=directed)
     fallback = False
     if algorithm == "metaheuristic":
         routes = simulated_annealing(

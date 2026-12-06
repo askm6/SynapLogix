@@ -29,7 +29,28 @@ class FixedMatrixSource:
     matrix_sha256: str
 
 
-DistanceSource = HaversineSource | FixedMatrixSource
+@dataclass(frozen=True)
+class OsrmSource:
+    provider: Literal["osrm"]
+    profile: Literal["car"]
+    data_origin: Literal["fixture", "local_osrm"]
+    matrix_sha256: str
+    snap_limit_m: float
+    max_displacement_m: float
+    data_version: str | None
+
+
+DistanceSource = HaversineSource | FixedMatrixSource | OsrmSource
+
+
+def matrix_fingerprint(distances: DistanceMatrix) -> str:
+    """Fingerprint the ordered pairs actually used, in kilometres."""
+    entries = [
+        (origin, target, float(value or 0).hex())
+        for (origin, target), value in sorted(distances.items())
+    ]
+    payload = json.dumps(entries, separators=(",", ":")).encode("ascii")
+    return hashlib.sha256(payload).hexdigest()
 
 
 class DistanceProvider(Protocol):
@@ -92,15 +113,9 @@ class FixedMatrixProvider:
         self._distances = dict(distances)
 
     def describe(self, distances: DistanceMatrix) -> FixedMatrixSource:
-        """Fingerprint the ordered pairs actually used, in kilometres."""
-        entries = [
-            (origin, target, float(value or 0).hex())
-            for (origin, target), value in sorted(distances.items())
-        ]
-        payload = json.dumps(entries, separators=(",", ":")).encode("ascii")
         return FixedMatrixSource(
             provider="fixed_matrix",
-            matrix_sha256=hashlib.sha256(payload).hexdigest(),
+            matrix_sha256=matrix_fingerprint(distances),
         )
 
     def build(

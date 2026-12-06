@@ -169,6 +169,68 @@ python measure_coverage.py           # line coverage of the calculation core
 python benchmark.py                  # scenarios S1-S3 and scalability, with the three algorithms (about 8 minutes)
 ```
 
+### Experimental road distances
+
+From `backend/`, run:
+
+```bash
+python -m scripts.compare_road_distances
+```
+
+This offline comparison uses five synthetic orders, a fixed fleet, departure
+time and seed, and a synthetic OSRM response fixture. Each algorithm receives
+the same matrix for its provider. The output reports kilometres, trucks, time,
+infeasible orders and the distance source. Search budgets are fixed, but
+time-limited search can vary with hardware and load.
+
+To try the same scenario with an authorised car-profile OSRM instance already
+running on loopback, pass `--local-osrm-port 5000`. The command's only network
+target is `127.0.0.1`. It requests one directed table with a limit of 12 points,
+including the depot, and a 10-second HTTP timeout. It rejects missing links,
+invalid distances and road-access displacements greater than 100 m.
+
+OSRM supplies kilometres along its selected car routes. SynapLogix computes
+hours with the same fleet speed and rest rules for both providers. This
+experiment does not validate truck height, weight or access restrictions.
+The application keeps Haversine × 1.25 as its default.
+
+#### Local OSRM setup on Windows
+
+From the repository root, with Docker Desktop running:
+
+```powershell
+.\scripts\prepare-osrm.ps1
+docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml up -d
+Push-Location backend
+python -m scripts.compare_road_distances --local-osrm-port 5000 --public-road-access
+Pop-Location
+docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml down
+```
+
+Preparation downloads the Catalonia PBF from Geofabrik and clips it to
+`1.90,41.30,3.00,42.15` (west, south, east, north). Keep 4 GiB of disk space
+free. The clip and car-profile CH graph are prepared under a 2.25 GiB
+container memory limit. The map, checksums, graph, version information and
+Compose environment file stay under the ignored `.osrm-local/` directory.
+The graph is reused for identical inputs. Run the preparation with
+`-RefreshMap` to fetch a new snapshot, then run `up -d` again to mount the
+new graph. SQL Server and the main Compose project are separate.
+
+The local HTTP service provides both `/table` and `/route`. The table
+uses distances in metres before conversion to kilometres in the comparison.
+The geographic clip can affect routes near its border. The current web map
+continues to use its existing route sources.
+
+With `--public-road-access`, both providers use the same coordinate
+overrides in `backend/tests/fixtures/osrm/public_road_access.json`.
+The original fixture and the orders, fleet, dates, seed and search budget
+remain as defined by the comparison. The variant records nearby roads
+reviewed in the local OpenStreetMap extract, with the OSM way ID and the
+reason for each change. These are mapped positions on road segments.
+Delivery entrances and suitability for trucks remain unverified. The
+output includes stop order, arrival and expiry margin for each route.
+Omit the flag to use the original coordinates and its road-access check.
+
 ### Database and API
 
 You need Docker Desktop and the class backup `BDIADelivery_SQLServer.bak`. Everything can run in Docker:
