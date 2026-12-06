@@ -14,7 +14,8 @@ export const en: Record<MessageKey, string> = {
   'nav.compare': 'Compare',
 
   'topbar.mock': 'Demo mode',
-  'topbar.mockHint': 'Mock data and an in-browser optimizer. The backend is not used.',
+  'topbar.mockHint':
+    'Mock data and an in-browser optimizer. The backend is not used.',
   'topbar.toLight': 'Switch to light mode',
   'topbar.toDark': 'Switch to dark mode',
   'topbar.language': 'Language',
@@ -22,22 +23,31 @@ export const en: Record<MessageKey, string> = {
   'clock.zone.CET': 'winter time (CET)',
   'clock.zone.CEST': 'summer time (CEST)',
   'fuel.title': 'Fuel in Mataró',
-  'fuel.subtitle': 'Prices at the stations of Mataró, where the trucks refuel.',
+  'fuel.subtitle':
+    'Prices at the stations of Mataró, where the trucks refuel.',
   'fuel.diesel': 'Diesel',
-  'fuel.dieselHint': 'The trucks refuel diesel in Mataró: its price sets the cost of every optimization.',
+  'fuel.dieselHint':
+    'The trucks refuel diesel in Mataró: its price sets the cost of every ' +
+    'optimization.',
   'fuel.status.live': 'Live',
   'fuel.status.stale': 'Last known price',
   'fuel.status.reference': 'Reference price',
-  'fuel.status.staleHint': 'The Ministry’s service is not answering: the last reading is used.',
-  'fuel.status.referenceHint': 'No reading from the Ministry yet: a reference price is used.',
+  'fuel.status.staleHint':
+    'The Ministry’s service is not answering: the last reading is used.',
+  'fuel.status.referenceHint':
+    'No reading from the Ministry yet: a reference price is used.',
   'fuel.published': 'Updated {time}',
   'fuel.stations': '{n} stations',
   'fuel.range': 'From {min} to {max} · {stations}',
   'fuel.source': 'Source: {source}',
   'fuel.demoSource': 'demo data, with no connection to the Ministry',
   'topbar.reset': 'Reset demo',
-  'topbar.resetHint': 'Deletes the scenarios, fleets and runs you created and goes back to the initial data.',
-  'topbar.resetConfirm': 'Delete every scenario, fleet and run created in demo mode and start from scratch?',
+  'topbar.resetHint':
+    'Deletes the scenarios, fleets and runs you created and goes back to ' +
+    'the initial data.',
+  'topbar.resetConfirm':
+    'Delete every scenario, fleet and run created in demo mode and start ' +
+    'from scratch?',
 
   'common.loading': 'Loading…',
   'common.error': 'The information could not be loaded.',
@@ -59,9 +69,13 @@ export const en: Record<MessageKey, string> = {
   'algo.clarke_wright': 'Clarke-Wright',
   'algo.ortools': 'OR-Tools',
   'algo.metaheuristic': 'Metaheuristic',
-  'algo.clarke_wright.desc': 'Savings-based reference solution. Answers in milliseconds.',
-  'algo.ortools.desc': 'Main solver with guided local search during the time limit.',
-  'algo.metaheuristic.desc': 'In-house simulated annealing from Clarke-Wright. Improves trucks and km.',
+  'algo.clarke_wright.desc':
+    'Savings-based reference solution. Answers in milliseconds.',
+  'algo.ortools.desc':
+    'Main solver with guided local search during the time limit.',
+  'algo.metaheuristic.desc':
+    'In-house simulated annealing from Clarke-Wright. Improves trucks and ' +
+    'km.',
 
   'reason.does_not_fit': 'Does not fit in a truck',
   'reason.would_expire': 'Would expire before arrival',
@@ -90,9 +104,12 @@ export const en: Record<MessageKey, string> = {
 
   'home.title': 'Dashboard',
   'home.subtitle':
-    'Minimum fleet and delivery routes for perishable goods from Mataró to all of mainland Spain.',
+    'Minimum fleet and delivery routes for perishable goods from Mataró to ' +
+    'all of mainland Spain.',
   'home.lastRun': 'Latest run',
-  'home.noRuns': 'There are no runs yet. Pick a scenario and launch the first optimization.',
+  'home.noRuns':
+    'There are no runs yet. Pick a scenario and launch the first ' +
+    'optimization.',
   'home.optimizeNow': 'Optimize',
   'home.viewResults': 'View results',
   'home.currentFleet': 'Current fleet',
@@ -101,7 +118,8 @@ export const en: Record<MessageKey, string> = {
   'home.step1': 'Load or generate a scenario in Data.',
   'home.step2': 'Check capacity, speed and consumption in Fleet.',
   'home.step3': 'Choose the algorithm and time limit in Optimization.',
-  'home.step4': 'Review routes, the simulator and infeasible orders in Results.',
+  'home.step4':
+    'Review routes, the simulator and infeasible orders in Results.',
 
   'data.title': 'Data',
   'data.subtitle': 'Scenarios, file import and catalog.',
@@ -118,7 +136,8 @@ export const en: Record<MessageKey, string> = {
   'data.col.created': 'Created',
   'data.type.training': 'Training',
   'data.type.real': 'Real',
-  'data.deleteConfirm': 'Delete the scenario “{name}” and its orders? This cannot be undone.',
+  'data.deleteConfirm':
+    'Delete the scenario “{name}” and its orders? This cannot be undone.',
   'data.viewOrders': 'View orders',
   'data.orders.title': 'Orders of {name}',
   'data.col.order': 'Order',
@@ -149,7 +168,9 @@ export const en: Record<MessageKey, string> = {
   'gen.done': 'Scenario “{name}” generated: {n} orders.',
 
   'import.title': 'Import files',
-  'import.hint': 'CSV with “;” separator and dot decimals, or Excel (.xlsx). The first row is the header.',
+  'import.hint':
+    'CSV with “;” separator and dot decimals, or Excel (.xlsx). The first ' +
+    'row is the header.',
   'import.dataset': 'Data type',
   'import.ds.products': 'Products',
   'import.ds.destinations': 'Destinations',
@@ -190,11 +211,13 @@ export const en: Record<MessageKey, string> = {
   'fleet.cost': 'Cost per km',
   'fleet.consumption': 'Diesel consumption',
   'fleet.consumptionHint':
-    'The same for every truck. 32 L/100 km: the average of a refrigerated articulated truck in long-haul transport.',
+    'The same for every truck. 32 L/100 km: the average of a refrigerated ' +
+    'articulated truck in long-haul transport.',
   'fleet.costNow': '≈ {cost} per km with diesel at {price} €/L in Mataró',
   'fleet.drivingLimit': 'Limit driving hours',
   'fleet.drivingLimitHint':
-    'Single driver: 45-minute break every 4.5 h and 11-hour rest (Regulation (EC) 561/2006).',
+    'Single driver: 45-minute break every 4.5 h and 11-hour rest ' +
+    '(Regulation (EC) 561/2006).',
   'fleet.maxHours': 'Maximum driving hours per day',
   'fleet.save': 'Save configuration',
   'fleet.saved': 'Configuration saved and active.',
@@ -233,7 +256,8 @@ export const en: Record<MessageKey, string> = {
   'res.noRuns': 'There are no results yet.',
   'res.goOptimize': 'Go to Optimization',
   'res.map': 'Route map',
-  'res.mapHint': 'Color-coded routes and the truck simulator, on their own screen.',
+  'res.mapHint':
+    'Color-coded routes and the truck simulator, on their own screen.',
   'res.openMap': 'Open map and simulator',
   'res.routes': 'Routes and stops',
   'res.infeasible': 'Infeasible orders',
@@ -257,28 +281,40 @@ export const en: Record<MessageKey, string> = {
   'res.col.reason': 'Reason',
   'res.showAll': 'Show all',
   'res.selected': 'Truck {n} selected',
-  'res.msg.mock_ortools': 'Demo mode: OR-Tools is simulated with the in-browser metaheuristic.',
-  'res.msg.approximate_distances': 'Approximate distances (Haversine × 1.25): OSRM is not available.',
+  'res.msg.mock_ortools':
+    'Demo mode: OR-Tools is simulated with the in-browser metaheuristic.',
+  'res.msg.approximate_distances':
+    'Plan distances are estimated using Haversine with a correction factor.',
   'res.msg.fallback_reference':
-    'The solver found no solution within the time limit: showing the reference solution.',
-  'res.validation': 'Validation: no route exceeds the capacity or arrives after the expiry date.',
+    'The solver found no solution within the time limit: showing the ' +
+    'reference solution.',
+  'res.validation':
+    'Validation: no route exceeds the capacity or arrives after the expiry ' +
+    'date.',
   'res.validationFailed': 'The validator found violated constraints:',
   'res.depot': 'Mataró (depot)',
 
-  'backend.offline': 'Cannot connect to the SynapLogix server ({url}). Check that the backend is running.',
-  'backend.contract': 'The server answered with data that does not follow the API contract: {detail}',
+  'backend.offline':
+    'Cannot connect to the SynapLogix server ({url}). Check that the ' +
+    'backend is running.',
+  'backend.contract':
+    'The server answered with data that does not follow the API contract: ' +
+    '{detail}',
   'notFound.title': 'Page not found',
   'notFound.text': 'This address does not exist in SynapLogix.',
   'notFound.home': 'Back to home',
   'error.title': 'Something went wrong',
-  'error.text': 'This screen could not be shown. Reload the page or go back to home.',
+  'error.text':
+    'This screen could not be shown. Reload the page or go back to home.',
   'error.reload': 'Reload',
 
   'map.title': 'Map and simulator',
   'map.toResults': 'View indicators',
-  'map.roadsLoading': 'Drawing the routes along the roads… {done} of {total} trucks.',
+  'map.roadsLoading':
+    'Drawing the routes along the roads… {done} of {total} trucks.',
   'map.roadsFailed':
-    'The road path of {n} routes could not be obtained (no connection to the routing service). They are shown dashed between stops.',
+    'The road path of {n} routes could not be obtained (no connection to ' +
+    'the routing service). They are shown dashed between stops.',
   'map.roadsRetry': 'Retry',
 
   'sim.title': 'Simulator',
@@ -310,6 +346,7 @@ export const en: Record<MessageKey, string> = {
   'cmp.chart': 'Chart',
   'cmp.capacity': 'Capacity',
   'cmp.lostRevenue': 'Lost sales',
-  'cmp.deleteConfirm': 'Delete run {id} and its results? This cannot be undone.',
+  'cmp.deleteConfirm':
+    'Delete run {id} and its results? This cannot be undone.',
   'cmp.delete': 'Delete run',
 };

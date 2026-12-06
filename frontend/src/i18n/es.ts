@@ -1,4 +1,7 @@
-/** Spanish (default language, RNF-03). Keys are the source of truth: en.ts must define the same ones. */
+/**
+ * Spanish (default language, RNF-03). Keys are the source of truth:
+ * en.ts must define the same ones.
+ */
 export const es = {
   'app.tagline': 'Intelligent routes. Smarter Logistics.',
   'app.skip': 'Saltar al contenido',
@@ -12,7 +15,8 @@ export const es = {
   'nav.compare': 'Comparar',
 
   'topbar.mock': 'Modo demo',
-  'topbar.mockHint': 'Datos simulados y optimizador en el navegador. El backend no se usa.',
+  'topbar.mockHint':
+    'Datos simulados y optimizador en el navegador. El backend no se usa.',
   'topbar.toLight': 'Cambiar a modo claro',
   'topbar.toDark': 'Cambiar a modo oscuro',
   'topbar.language': 'Idioma',
@@ -20,24 +24,32 @@ export const es = {
   'clock.zone.CET': 'horario de invierno (CET)',
   'clock.zone.CEST': 'horario de verano (CEST)',
   'fuel.title': 'Combustible en Mataró',
-  'fuel.subtitle': 'Precios de las estaciones de Mataró, donde repostan los camiones.',
+  'fuel.subtitle':
+    'Precios de las estaciones de Mataró, donde repostan los camiones.',
   'fuel.diesel': 'Gasóleo A',
   'fuel.dieselHint':
-    'Los camiones repostan gasóleo A en Mataró: su precio fija el coste de cada optimización.',
+    'Los camiones repostan gasóleo A en Mataró: su precio fija el coste de ' +
+    'cada optimización.',
   'fuel.status.live': 'En directo',
   'fuel.status.stale': 'Último precio conocido',
   'fuel.status.reference': 'Precio de referencia',
-  'fuel.status.staleHint': 'El servicio del Ministerio no responde ahora: se usa la última lectura.',
-  'fuel.status.referenceHint': 'Sin lectura del Ministerio todavía: se usa un precio de referencia.',
+  'fuel.status.staleHint':
+    'El servicio del Ministerio no responde ahora: se usa la última ' +
+    'lectura.',
+  'fuel.status.referenceHint':
+    'Sin lectura del Ministerio todavía: se usa un precio de referencia.',
   'fuel.published': 'Actualizado {time}',
   'fuel.stations': '{n} estaciones',
   'fuel.range': 'De {min} a {max} · {stations}',
   'fuel.source': 'Fuente: {source}',
   'fuel.demoSource': 'datos de demostración, sin conexión al Ministerio',
   'topbar.reset': 'Restablecer demo',
-  'topbar.resetHint': 'Borra los escenarios, flotas y ejecuciones creados y vuelve a los datos iniciales.',
+  'topbar.resetHint':
+    'Borra los escenarios, flotas y ejecuciones creados y vuelve a los ' +
+    'datos iniciales.',
   'topbar.resetConfirm':
-    '¿Borrar todos los escenarios, flotas y ejecuciones creados en el modo demo y empezar de cero?',
+    '¿Borrar todos los escenarios, flotas y ejecuciones creados en el modo ' +
+    'demo y empezar de cero?',
 
   'common.loading': 'Cargando…',
   'common.error': 'No se ha podido cargar la información.',
@@ -59,9 +71,13 @@ export const es = {
   'algo.clarke_wright': 'Clarke-Wright',
   'algo.ortools': 'OR-Tools',
   'algo.metaheuristic': 'Metaheurística',
-  'algo.clarke_wright.desc': 'Solución de referencia por ahorros. Responde en milisegundos.',
-  'algo.ortools.desc': 'Solver principal con búsqueda local guiada durante el tiempo límite.',
-  'algo.metaheuristic.desc': 'Recocido simulado propio a partir de Clarke-Wright. Mejora camiones y km.',
+  'algo.clarke_wright.desc':
+    'Solución de referencia por ahorros. Responde en milisegundos.',
+  'algo.ortools.desc':
+    'Solver principal con búsqueda local guiada durante el tiempo límite.',
+  'algo.metaheuristic.desc':
+    'Recocido simulado propio a partir de Clarke-Wright. Mejora camiones y ' +
+    'km.',
 
   'reason.does_not_fit': 'No cabe en un camión',
   'reason.would_expire': 'Caducaría antes de llegar',
@@ -89,9 +105,13 @@ export const es = {
   'kpi.lowerBoundHint': 'Ningún plan puede usar menos camiones que {n}.',
 
   'home.title': 'Panel de control',
-  'home.subtitle': 'Flota mínima y rutas de reparto de perecederos desde Mataró a toda la España peninsular.',
+  'home.subtitle':
+    'Flota mínima y rutas de reparto de perecederos desde Mataró a toda la ' +
+    'España peninsular.',
   'home.lastRun': 'Última ejecución',
-  'home.noRuns': 'Todavía no hay ninguna ejecución. Elige un escenario y lanza la primera optimización.',
+  'home.noRuns':
+    'Todavía no hay ninguna ejecución. Elige un escenario y lanza la ' +
+    'primera optimización.',
   'home.optimizeNow': 'Optimizar',
   'home.viewResults': 'Ver resultados',
   'home.currentFleet': 'Flota actual',
@@ -118,7 +138,8 @@ export const es = {
   'data.type.training': 'Entrenamiento',
   'data.type.real': 'Real',
   'data.viewOrders': 'Ver pedidos',
-  'data.deleteConfirm': '¿Eliminar el escenario «{name}» y sus pedidos? No se puede deshacer.',
+  'data.deleteConfirm':
+    '¿Eliminar el escenario «{name}» y sus pedidos? No se puede deshacer.',
   'data.orders.title': 'Pedidos de {name}',
   'data.col.order': 'Pedido',
   'data.col.date': 'Fecha',
@@ -148,7 +169,9 @@ export const es = {
   'gen.done': 'Escenario «{name}» generado: {n} pedidos.',
 
   'import.title': 'Importar ficheros',
-  'import.hint': 'CSV con separador «;» y punto decimal, o Excel (.xlsx). La primera fila es la cabecera.',
+  'import.hint':
+    'CSV con separador «;» y punto decimal, o Excel (.xlsx). La primera ' +
+    'fila es la cabecera.',
   'import.dataset': 'Tipo de datos',
   'import.ds.products': 'Productos',
   'import.ds.destinations': 'Destinos',
@@ -184,16 +207,19 @@ export const es = {
   'fleet.title': 'Flota',
   'fleet.subtitle': 'Flota homogénea: todos los camiones son iguales.',
   'fleet.capacity': 'Capacidad del camión',
-  'fleet.capacityHint': 'Unidades de producto. Debe ser al menos el pedido más grande.',
+  'fleet.capacityHint':
+    'Unidades de producto. Debe ser al menos el pedido más grande.',
   'fleet.speed': 'Velocidad media',
   'fleet.cost': 'Coste por km',
   'fleet.consumption': 'Consumo de gasóleo',
   'fleet.consumptionHint':
-    'Igual para todos los camiones. 32 L/100 km: media de un camión frigorífico articulado en larga distancia.',
+    'Igual para todos los camiones. 32 L/100 km: media de un camión ' +
+    'frigorífico articulado en larga distancia.',
   'fleet.costNow': '≈ {cost} por km con el gasóleo a {price} €/L en Mataró',
   'fleet.drivingLimit': 'Limitar horas de conducción',
   'fleet.drivingLimitHint':
-    'Un solo conductor: pausa de 45 min cada 4,5 h y descanso de 11 h (Reglamento (CE) 561/2006).',
+    'Un solo conductor: pausa de 45 min cada 4,5 h y descanso de 11 h ' +
+    '(Reglamento (CE) 561/2006).',
   'fleet.maxHours': 'Horas máximas de conducción al día',
   'fleet.save': 'Guardar configuración',
   'fleet.saved': 'Configuración guardada y activa.',
@@ -232,7 +258,8 @@ export const es = {
   'res.noRuns': 'No hay resultados todavía.',
   'res.goOptimize': 'Ir a Optimización',
   'res.map': 'Mapa de rutas',
-  'res.mapHint': 'Rutas por colores y simulador de camiones, en su propia pantalla.',
+  'res.mapHint':
+    'Rutas por colores y simulador de camiones, en su propia pantalla.',
   'res.openMap': 'Abrir mapa y simulador',
   'res.routes': 'Rutas y paradas',
   'res.infeasible': 'Pedidos inviables',
@@ -256,29 +283,44 @@ export const es = {
   'res.col.reason': 'Motivo',
   'res.showAll': 'Ver todas',
   'res.selected': 'Camión {n} seleccionado',
-  'res.msg.mock_ortools': 'Modo demo: OR-Tools se simula con la metaheurística del navegador.',
-  'res.msg.approximate_distances': 'Distancias aproximadas (Haversine × 1,25): OSRM no está disponible.',
+  'res.msg.mock_ortools':
+    'Modo demo: OR-Tools se simula con la metaheurística del navegador.',
+  'res.msg.approximate_distances':
+    'Las distancias del plan se estiman con Haversine y un factor de ' +
+    'corrección.',
   'res.msg.fallback_reference':
-    'El solver no encontró solución en el tiempo límite: se muestra la solución de referencia.',
-  'res.validation': 'Validación: ninguna ruta supera la capacidad ni llega después de la caducidad.',
-  'res.validationFailed': 'El validador ha detectado restricciones incumplidas:',
+    'El solver no encontró solución en el tiempo límite: se muestra la ' +
+    'solución de referencia.',
+  'res.validation':
+    'Validación: ninguna ruta supera la capacidad ni llega después de la ' +
+    'caducidad.',
+  'res.validationFailed':
+    'El validador ha detectado restricciones incumplidas:',
   'res.depot': 'Mataró (depósito)',
 
   'backend.offline':
-    'No se puede conectar con el servidor de SynapLogix ({url}). Comprueba que el backend está en marcha.',
-  'backend.contract': 'El servidor ha respondido con datos que no siguen el contrato de la API: {detail}',
+    'No se puede conectar con el servidor de SynapLogix ({url}). Comprueba ' +
+    'que el backend está en marcha.',
+  'backend.contract':
+    'El servidor ha respondido con datos que no siguen el contrato de la ' +
+    'API: {detail}',
   'notFound.title': 'Página no encontrada',
   'notFound.text': 'Esta dirección no existe en SynapLogix.',
   'notFound.home': 'Volver al inicio',
   'error.title': 'Algo ha fallado',
-  'error.text': 'Esta pantalla no se ha podido mostrar. Recarga la página o vuelve al inicio.',
+  'error.text':
+    'Esta pantalla no se ha podido mostrar. Recarga la página o vuelve al ' +
+    'inicio.',
   'error.reload': 'Recargar',
 
   'map.title': 'Mapa y simulador',
   'map.toResults': 'Ver indicadores',
-  'map.roadsLoading': 'Trazando las rutas por carretera… {done} de {total} camiones.',
+  'map.roadsLoading':
+    'Trazando las rutas por carretera… {done} de {total} camiones.',
   'map.roadsFailed':
-    'No se pudo obtener el trazado por carretera de {n} rutas (sin conexión con el servicio de rutas). Se muestran discontinuas entre paradas.',
+    'No se pudo obtener el trazado por carretera de {n} rutas (sin ' +
+    'conexión con el servicio de rutas). Se muestran discontinuas entre ' +
+    'paradas.',
   'map.roadsRetry': 'Reintentar',
 
   'sim.title': 'Simulador',
@@ -311,7 +353,8 @@ export const es = {
   'cmp.capacity': 'Capacidad',
   'cmp.lostRevenue': 'Ventas perdidas',
   'cmp.delete': 'Eliminar ejecución',
-  'cmp.deleteConfirm': '¿Eliminar la ejecución {id} y sus resultados? No se puede deshacer.',
+  'cmp.deleteConfirm':
+    '¿Eliminar la ejecución {id} y sus resultados? No se puede deshacer.',
 } as const;
 
 export type MessageKey = keyof typeof es;

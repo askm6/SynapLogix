@@ -1,14 +1,20 @@
-"""Response models of the API contract (frontend/README.md, frontend/src/services/api/schemas.ts).
-
-Field names are the snake_case English of the contract; the values come from the Spanish class tables
-(see app/api/catalog.py and docs/data/schema-mapping.md).
 """
+Response models of the API contract (frontend/README.md,
+frontend/src/services/api/schemas.ts).
+
+Field names are the snake_case English of the contract; the values come from
+the Spanish class tables (see app/api/catalog.py and
+docs/data/schema-mapping.md).
+"""
+
 from __future__ import annotations
 
 from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.optim.distances import DistanceSource
 
 
 class Product(BaseModel):
@@ -47,8 +53,10 @@ class Order(BaseModel):
 
 
 class OrderSummary(Order):
-    """An order as GET /orders lists it, with its number of lines and units added up by the database (the
-    lines themselves are at GET /orders/lines)."""
+    """
+    An order as GET /orders lists it, with its number of lines and units added
+    up by the database (the lines themselves are at GET /orders/lines).
+    """
 
     n_lines: int = Field(ge=0)
     units: int = Field(ge=0)
@@ -56,7 +64,12 @@ class OrderSummary(Order):
 
 class OrderLine(BaseModel):
     order_id: str
-    line_number: int = Field(gt=0, description="Identifies the line within its order; a product may repeat")
+    line_number: int = Field(
+        gt=0,
+        description=(
+            "Identifies the line within its order; a product may repeat"
+        ),
+    )
     product_id: str
     quantity: int = Field(gt=0)
 
@@ -66,7 +79,7 @@ class ErrorDetail(BaseModel):
     field: str | None = None
 
 
-# --------------------------------------------------------------------------------- optimization (CU-05)
+# optimization (CU-05)
 Algorithm = Literal["clarke_wright", "ortools", "metaheuristic"]
 RunStatus = Literal["queued", "running", "done", "failed"]
 RunMessage = Literal["fallback_reference", "approximate_distances"]
@@ -75,7 +88,10 @@ ScenarioType = Literal["training", "real"]
 
 
 class OptimizeRequest(BaseModel):
-    """Body of POST /optimize. The time limit applies to the metaheuristic and OR-Tools (5 to 300 s on screen)."""
+    """
+    Body of POST /optimize. The time limit applies to the metaheuristic and
+    OR-Tools (5 to 300 s on screen).
+    """
 
     model_config = {"extra": "forbid"}
 
@@ -103,8 +119,11 @@ class Run(BaseModel):
 
 
 class RouteDetail(BaseModel):
-    """A truck's route; no `geometry` until OSRM is integrated (the map asks the public OSRM servers).
-    Fuel and sales are empty for runs made before fuel costs (migration 0007)."""
+    """
+    A truck's route; no `geometry` until OSRM is integrated (the map asks the
+    public OSRM servers). Fuel and sales are empty for runs made before fuel
+    costs (migration 0007).
+    """
 
     route_id: str
     run_id: str
@@ -140,9 +159,12 @@ FuelPriceStatus = Literal["live", "stale", "reference"]
 
 
 class RunKpis(BaseModel):
-    """Indicators of section 7.1 not already on the run row, and the run's fuel and money: total_cost of the run
-    is its diesel cost, fuel_litres x fuel_price_eur_l. The fuel and money fields are empty (null) for runs
-    made before fuel costs (migration 0007)."""
+    """
+    Indicators of section 7.1 not already on the run row, and the run's fuel
+    and money: total_cost of the run is its diesel cost, fuel_litres x
+    fuel_price_eur_l. The fuel and money fields are empty (null) for runs made
+    before fuel costs (migration 0007).
+    """
 
     total_hours: float
     avg_load_factor: float
@@ -168,12 +190,16 @@ class FleetSnapshot(BaseModel):
 
 
 class RunDetail(BaseModel):
-    """GET /results/{run_id}. `message` is left out when there is none (the contract makes it optional)."""
+    """
+    GET /results/{run_id}. `message` is left out when there is none (the
+    contract makes it optional).
+    """
 
     run: Run
     status: RunStatus
     progress: float = Field(ge=0, le=1)
     message: RunMessage | None = None
+    distance_source: DistanceSource | None = None
     scenario_name: str
     fleet: FleetSnapshot
     kpis: RunKpis | None
@@ -184,14 +210,24 @@ class RunDetail(BaseModel):
     error: str | None = None
 
 
-# ------------------------------------------------------------------------------------------- imports (RF-01 to 04)
+# imports (RF-01 to 04)
 class RowError(BaseModel):
-    """An invalid value of an imported file: its row (the header is row 1), field and code."""
+    """
+    An invalid value of an imported file: its row (the header is row 1), field
+    and code.
+    """
 
     row: int
     field: str
-    code: Literal["missing_column", "empty", "invalid_number", "not_positive", "invalid_date", "duplicate",
-                  "unknown_id"]
+    code: Literal[
+        "missing_column",
+        "empty",
+        "invalid_number",
+        "not_positive",
+        "invalid_date",
+        "duplicate",
+        "unknown_id",
+    ]
     value: str | None = None
 
 
@@ -202,14 +238,18 @@ class ImportResult(BaseModel):
 
 
 class OrdersImportResult(ImportResult):
-    """POST /orders/import: the new scenario, or null when nothing was imported."""
+    """
+    POST /orders/import: the new scenario, or null when nothing was imported.
+    """
 
     scenario: ScenarioSummary | None
 
 
-# -------------------------------------------------------------------------------------- fuel prices of Mataró
+# fuel prices of Mataró
 class FuelPriceOut(BaseModel):
-    code: str  # gasoleo_a, gasolina_95_e5, ... (from the ministry's field name)
+    code: (
+        str  # gasoleo_a, gasolina_95_e5, ... (from the ministry's field name)
+    )
     name: str  # as the ministry names it
     average: float  # EUR/L over the stations that sell it
     min: float
@@ -218,13 +258,19 @@ class FuelPriceOut(BaseModel):
 
 
 class FuelPrices(BaseModel):
-    """GET /fuel-prices: the fuel prices of Mataró, the depot where the trucks refuel."""
+    """
+    GET /fuel-prices: the fuel prices of Mataró, the depot where the trucks
+    refuel.
+    """
 
     municipality: str
-    status: FuelPriceStatus  # live, stale (the service is unavailable: last saved reading) or reference
+    # live, stale (the service is unavailable: last saved reading) or reference
+    status: FuelPriceStatus
     source: str
     published_at: str | None  # when the ministry published them (Mataró time)
     read_at: str | None  # when the API read them
     stations: int
-    diesel_eur_l: float  # Gasóleo A, the trucks' fuel: the price the next run uses
+    diesel_eur_l: (
+        float  # Gasóleo A, the trucks' fuel: the price the next run uses
+    )
     fuels: list[FuelPriceOut]
