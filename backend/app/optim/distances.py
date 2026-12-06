@@ -14,6 +14,7 @@ from typing import Literal, Protocol
 from synaplogix.models import Destination
 from synaplogix.routing import ROAD_FACTOR, distance_matrix
 
+DistanceProviderName = Literal["haversine", "osrm"]
 DistanceMatrix = dict[tuple[str, str], float]
 
 

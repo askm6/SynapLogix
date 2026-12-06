@@ -40,7 +40,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
 | REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalogue and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`), the fuel prices of Mataró (`/fuel-prices`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it. Runs in Docker next to SQL Server (`docker compose up`) or with uvicorn on the host |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
-| OSRM | Not run by the backend: distances are Haversine × 1.25. The map draws each route along the roads with the public OSRM servers |
+| OSRM | Optional local car-profile distances for API runs. The map draws each route with the public OSRM servers |
 
 ### Calculation core
 
@@ -85,7 +85,7 @@ The fleet endpoints read and write `ConfiguracionesFlota`: `GET /fleet` lists ev
 
 **Fuel, costs and profit.** `GET /fuel-prices` gives the fuel prices of Mataró, where the trucks refuel, from the official service of the Ministry for the Ecological Transition (the data of the Geoportal de Gasolineras, free and without a key): every fuel sold at the town's stations, average, lowest and highest, with the time of the reading. The service is at `energia.serviciosmin.gob.es` (`FUEL_PRICES_URL`); it moved there from `sedeaplicaciones.minetur.gob.es`, which the backend still tries if the current address fails (`FUEL_PRICES_FALLBACK_URL`). The backend reads it at most every 15 minutes and saves the prices when they change (`PreciosCombustible`; the Ministry dates every answer with the time of the request, so an unchanged reading only updates when the last prices were read); when the service is down it serves the last saved prices (`stale`), and only before the first reading a reference diesel price (`reference`, 1.45 EUR/L, `FUEL_REFERENCE_DIESEL_EUR_L`). The interface shows them in its header (time and diesel) and on Home (every fuel). Every truck burns the fleet's `fuel_l_per_100km` of diesel (Gasóleo A): 32 L/100 km by default, the average of a refrigerated articulated truck in long-haul transport, cooling unit included. A run takes the diesel price of the moment it starts and keeps it, so its results do not change with the price: each truck's litres, fuel cost and sales; the run's diesel litres, cost (`total_cost`), sales of the orders served (quantity × sale price of each line), sales lost on the infeasible orders, and profit (sales minus diesel). Results, Compare and the CSV exports show them. The calculation core keeps a generic cost per km, which the application derives from the consumption and the diesel price.
 
-**Optimization.** `POST /optimize` (`{scenario_id, fleet_id, algorithm, time_limit_s}`) stores a run in `Ejecuciones` and answers `202` with its `run_id` (`RUN` and four digits) and status `queued`. One worker thread runs them in order: it loads the scenario from SQL Server, marks infeasible orders (ERR-04, ERR-05), builds the Clarke-Wright reference and, for `metaheuristic` (seeded with the scenario's seed, or 1, as the interface's mock solver) and `ortools`, improves it until the time limit; then the independent validator checks it and routes, stops, infeasible orders and indicators are stored (`Rutas`, `Paradas`, `PedidosInviables`). The interface polls `GET /results/{run_id}` for `status` and `progress` (written at most twice a second). `GET /results` lists finished runs, newest first, and `DELETE /results/{run_id}` deletes one with its routes (`409` while it is still running). Runs left unfinished by a restart are marked `failed`, and a run that cannot be solved is `failed` with its reason (for example, an order to a destination without GPS coordinates, whose distances are not invented: AC-05). No database connection is held while a run solves. Distances are Haversine × 1.25 until OSRM is integrated (message `approximate_distances`).
+**Optimization.** `POST /optimize` (`{scenario_id, fleet_id, algorithm, time_limit_s}`) stores a run in `Ejecuciones` and answers `202` with its `run_id` (`RUN` and four digits) and status `queued`. One worker thread runs them in order: it loads the scenario from SQL Server, marks infeasible orders (ERR-04, ERR-05), builds the Clarke-Wright reference and, for `metaheuristic` (seeded with the scenario's seed, or 1, as the interface's mock solver) and `ortools`, improves it until the time limit; then the independent validator checks it and routes, stops, infeasible orders and indicators are stored (`Rutas`, `Paradas`, `PedidosInviables`). The interface polls `GET /results/{run_id}` for `status` and `progress` (written at most twice a second). `GET /results` lists finished runs, newest first, and `DELETE /results/{run_id}` deletes one with its routes (`409` while it is still running). Runs left unfinished by a restart are marked `failed`, and a run that cannot be solved is `failed` with its reason (for example, an order to a destination without GPS coordinates, whose distances are not invented: AC-05). No database connection is held while a run solves. Haversine × 1.25 is the default (message `approximate_distances`). The optional `distance_provider` field selects the matrix for this run.
 
 Measured on a laptop with the largest scenario the generator allows (5,000 orders over 1,446 class destinations, 3 lines each): Clarke-Wright takes 10 s from request to result, with a memory peak of about 0.8 GB; the metaheuristic and OR-Tools add their time limit. The distance matrix is computed once per pair and the Clarke-Wright savings with numpy, giving exactly the same distances and routes as before (checked on scenarios of 50 to 3,000 orders) about 7 times faster and with less than half the memory.
 
@@ -99,7 +99,8 @@ Measured on a laptop with the largest scenario the generator allows (5,000 order
 
 ### Not implemented yet
 
-An OSRM routing engine run next to the API: the backend's distances are Haversine × 1.25, and only the map draws the roads, with the public OSRM servers.
+The API can also use a local OSRM routing engine for selected runs. See the
+local OSRM setup below.
 
 ## Repository structure
 
@@ -194,6 +195,36 @@ hours with the same fleet speed and rest rules for both providers. This
 experiment does not validate truck height, weight or access restrictions.
 The application keeps Haversine × 1.25 as its default.
 
+#### Selecting distances for an API run
+
+Send `"distance_provider": "osrm"` in `POST /optimize` to request road
+distances. Use `"distance_provider": "haversine"` for the geographic
+approximation. Existing requests that omit the field continue to use
+Haversine × 1.25. The solver and validator use one directed matrix in km.
+`GET /results/{run_id}` returns the existing `distance_source` for
+completed runs, including the OSRM car profile and matrix fingerprint.
+
+The worker requests one table for the depot and up to 24 unique
+destinations. It fails the run with a reason if OSRM is unreachable, a point
+is outside the configured bounds, a connection is missing, or a coordinate
+is invalid or too far from the snapped road. It never switches providers
+after a failure. The table lookup has its own timeout, separate from the
+algorithm search budget. Fleet speed and rest rules still come from the
+optimizer.
+
+Run the API on the Windows host to reach the bundled OSRM service over
+loopback. An API container would need OSRM reachable in its own network
+namespace. Configure `OSRM_PORT` (default 5000) and `OSRM_BOUNDS` (JSON
+array in west, south, east, north order, default `[1.90,41.30,3.00,42.15]`)
+to match the loopback service and its graph. The bounds are a preliminary
+coverage check. `OSRM_SNAP_LIMIT_M` defaults to 100 m and is a configurable
+coordinate quality check. The car profile supplies road distances and
+provides no validation of truck access or restrictions.
+
+The local graph covers a small Catalonia extract. The 60-order, 25-point
+integration case checks this API path. Nationwide scenarios need a matching
+graph and a separately validated matrix-size and resource budget.
+
 #### Local OSRM setup on Windows
 
 From the repository root, with Docker Desktop running:
@@ -203,6 +234,9 @@ From the repository root, with Docker Desktop running:
 docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml up -d
 Push-Location backend
 python -m scripts.compare_road_distances --local-osrm-port 5000 --public-road-access
+$env:SYNAPLOGIX_TEST_LOCAL_OSRM = '1'
+python -m pytest -q -s tests/test_run_distance_selection.py
+Remove-Item Env:SYNAPLOGIX_TEST_LOCAL_OSRM
 Pop-Location
 docker compose --env-file .osrm-local/compose.env -f compose.osrm.yml down
 ```

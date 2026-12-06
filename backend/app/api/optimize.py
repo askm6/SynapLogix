@@ -138,7 +138,7 @@ def optimize(
     )
     session.add(row)
     session.commit()
-    runs.submit(row.IdEjecucion)
+    runs.submit(row.IdEjecucion, request.distance_provider)
     return OptimizeResponse(
         run_id=runs.run_id(row.IdEjecucion), status="queued"
     )

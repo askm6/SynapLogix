@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.optim.distances import DistanceSource
+from app.optim.distances import DistanceProviderName, DistanceSource
 
 
 class Product(BaseModel):
@@ -99,6 +99,7 @@ class OptimizeRequest(BaseModel):
     fleet_id: str = Field(min_length=1)
     algorithm: Algorithm
     time_limit_s: int = Field(ge=1, le=600)
+    distance_provider: DistanceProviderName = "haversine"
 
 
 class OptimizeResponse(BaseModel):

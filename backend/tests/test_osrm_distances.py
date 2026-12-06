@@ -118,10 +118,19 @@ def test_rejects_invalid_road_distance(scenario, row, column, value, error):
         )
 
 
-@pytest.mark.parametrize("response", [{"code": "NoSegment"}, [], None])
-def test_rejects_a_failed_osrm_response(scenario, response):
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        ({"code": "NoSegment"}, "could not match a coordinate"),
+        ({"code": "NoTable"}, "could not connect"),
+        ({"code": "TooBig"}, "server table limit"),
+        ([], "did not resolve"),
+        (None, "did not resolve"),
+    ],
+)
+def test_rejects_a_failed_osrm_response(scenario, response, error):
     problem, _ = scenario
-    with pytest.raises(OsrmMatrixError, match="did not resolve"):
+    with pytest.raises(OsrmMatrixError, match=error):
         prepare_osrm_provider(
             problem.destinations, lambda _: response, data_origin="fixture",
         )

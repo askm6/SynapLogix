@@ -12,8 +12,8 @@ The solving follows section 4.3 of the report, the same steps as the frontend's
 mock solver (frontend/src/services/mocks/solver/solve.ts): infeasible orders
 (ERR-04, ERR-05), the Clarke-Wright reference, then the simulated annealing or
 OR-Tools within the time limit, the independent validator and the indicators.
-Distances are Haversine x 1.25 until OSRM is integrated (ERR-06, message
-approximate_distances).
+Distances default to Haversine x 1.25 (ERR-06, approximate_distances).
+A run can explicitly request local car-profile OSRM distances.
 
 Real time and real fuel: a run is planned from the moment it is requested, in
 Mataró time (no truck leaves before it; app/core/clock.py), and its costs are
@@ -36,6 +36,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from typing import TypeVar
 
 from sqlalchemy import update
@@ -52,6 +53,7 @@ from synaplogix.routing import (
 )
 
 from app.api.catalog import catalog_destinations, catalog_products
+from app.core.config import get_settings
 from app.db import scenarios
 from app.db.models import (
     ConfiguracionFlota,
@@ -63,11 +65,17 @@ from app.db.models import (
 from app.db.session import get_engine
 from app.optim.distances import (
     DistanceProvider,
+    DistanceProviderName,
     DistanceSource,
     HaversineProvider,
     HaversineSource,
 )
 from app.optim.ortools_vrp import solve_ortools
+from app.optim.osrm_distances import (
+    MAX_RUN_LOCATIONS,
+    prepare_osrm_provider,
+    request_local_table,
+)
 from app.services.fuel_prices import fuel_prices
 
 log = logging.getLogger(__name__)
@@ -416,12 +424,16 @@ def store(
 
 
 # execution
-def submit(id_: int) -> None:
-    """Queues a stored run for the worker thread."""
-    _worker.submit(execute, id_)
+def submit(
+    id_: int, provider_name: DistanceProviderName = "haversine",
+) -> None:
+    """Queue a stored run and its provider for the worker thread."""
+    _worker.submit(execute, id_, provider_name)
 
 
-def execute(id_: int) -> None:
+def execute(
+    id_: int, provider_name: DistanceProviderName = "haversine",
+) -> None:
     engine = get_engine()
     with Session(engine) as session:
         run = session.get(Ejecucion, id_)
@@ -460,11 +472,23 @@ def execute(id_: int) -> None:
             )
             # ends the read transaction: no connection is held while solving
             session.commit()
+            provider: DistanceProvider | None = None
+            if provider_name == "osrm":
+                settings = get_settings()
+                provider = prepare_osrm_provider(
+                    problem.destinations,
+                    partial(request_local_table, settings.osrm_port),
+                    data_origin="local_osrm",
+                    max_locations=MAX_RUN_LOCATIONS,
+                    snap_limit_m=settings.osrm_snap_limit_m,
+                    bounds=settings.osrm_bounds,
+                )
             solution = solve(
                 problem,
                 run.Algoritmo,
                 float(run.LimiteTiempoS),
                 on_progress=progress,
+                distance_provider=provider,
             )
             session.refresh(run)
             store(session, run, solution, problem, price.status)
