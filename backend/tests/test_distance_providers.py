@@ -3,7 +3,11 @@
 from datetime import date
 
 import pytest
-from app.optim.distances import FixedMatrixProvider, HaversineProvider
+from app.optim.distances import (
+    FixedMatrixProvider,
+    HaversineProvider,
+    HaversineSource,
+)
 from app.optim.runs import Problem, solve
 from synaplogix.data import DEPOT
 from synaplogix.models import (
@@ -39,6 +43,9 @@ def test_haversine_preserves_existing_calculation(destinations, factor):
     actual = HaversineProvider(factor).build(destinations)
 
     assert actual == distance_matrix(destinations, factor=factor)
+    assert HaversineProvider(factor).describe(actual) == HaversineSource(
+        provider="haversine", factor=factor
+    )
     assert actual[DEPOT, DEPOT] == 0
     assert actual["A", "A"] == 0
 
@@ -80,6 +87,20 @@ def test_fixed_matrix_preserves_direction_and_input(destinations, matrix):
     assert provider.build(destinations)[DEPOT, "A"] == 10
 
 
+def test_fixed_matrix_fingerprint_is_stable_and_specific(destinations, matrix):
+    provider = FixedMatrixProvider(matrix)
+    built = provider.build(destinations)
+    source = provider.describe(built)
+    reversed_destinations = dict(reversed(list(destinations.items())))
+
+    reordered = provider.build(reversed_destinations)
+    assert provider.describe(reordered) == source
+    assert len(source.matrix_sha256) == 64
+
+    built[DEPOT, "A"], built["A", DEPOT] = built["A", DEPOT], built[DEPOT, "A"]
+    assert provider.describe(built).matrix_sha256 != source.matrix_sha256
+
+
 def test_fixed_matrix_rejects_missing_connection(destinations, matrix):
     del matrix["A", DEPOT]
 
@@ -95,9 +116,7 @@ def test_fixed_matrix_rejects_unknown_location(destinations, matrix):
 
 
 @pytest.mark.parametrize("value", [-1, float("nan"), float("inf")])
-def test_fixed_matrix_rejects_invalid_distance(
-    destinations, matrix, value
-):
+def test_fixed_matrix_rejects_invalid_distance(destinations, matrix, value):
     matrix[DEPOT, "A"] = value
 
     with pytest.raises(ValueError, match="Invalid distance"):
@@ -136,9 +155,7 @@ def test_coordinate_changes_are_not_reused(destinations):
     assert before[DEPOT, "A"] != after[DEPOT, "A"]
 
 
-def test_solver_and_validator_use_the_supplied_matrix(
-    destinations, matrix
-):
+def test_solver_and_validator_use_the_supplied_matrix(destinations, matrix):
     problem = Problem(
         orders=[
             Order(
@@ -163,6 +180,7 @@ def test_solver_and_validator_use_the_supplied_matrix(
         distance_provider=FixedMatrixProvider(matrix),
     )
 
+    assert solution.distance_source.provider == "fixed_matrix"
     assert solution.routes == [["O1"]]
     assert solution.infeasible == {}
     assert solution.validation_errors == []
