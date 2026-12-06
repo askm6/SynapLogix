@@ -31,6 +31,8 @@ from app.api.schemas import (
     InfeasibleReason,
     OptimizeRequest,
     OptimizeResponse,
+    RoadLeg,
+    RoadRouteRequest,
     RouteDetail,
     Run,
     RunDetail,
@@ -40,11 +42,13 @@ from app.api.schemas import (
     Stop,
 )
 from app.core.clock import now_mataro
+from app.core.config import get_settings
 from app.db import scenarios
 from app.db.models import ConfiguracionFlota, Ejecucion, Escenario, Ruta
 from app.db.session import SessionDep
 from app.optim import runs
 from app.optim.distances import DistanceSource
+from app.optim.osrm_distances import request_osrm
 
 router = APIRouter(tags=["optimization"])
 _distance_source_adapter: TypeAdapter[DistanceSource] = TypeAdapter(
@@ -142,6 +146,46 @@ def optimize(
     return OptimizeResponse(
         run_id=runs.run_id(row.IdEjecucion), status="queued"
     )
+
+
+_road_legs_adapter: TypeAdapter[list[RoadLeg]] = TypeAdapter(list[RoadLeg])
+
+
+@router.post("/map/osrm-route", response_model=list[RoadLeg])
+def get_osrm_route(request: RoadRouteRequest) -> list[RoadLeg]:
+    """Draw a sequence of stops using the configured OSRM car graph."""
+    settings = get_settings()
+    coordinates = ";".join(
+        f"{lon:.7f},{lat:.7f}" for lat, lon in request.points
+    )
+    path = (
+        f"/route/v1/driving/{coordinates}"
+        "?overview=false&steps=true&geometries=polyline6"
+        "&continue_straight=false"
+    )
+    try:
+        payload = request_osrm(
+            settings.osrm_host, settings.osrm_port, path,
+            timeout=settings.osrm_timeout_s,
+            max_response_bytes=4 * 1024 * 1024,
+        )
+        if not isinstance(payload, dict) or payload.get("code") != "Ok":
+            raise ValueError("OSRM did not resolve the route")
+        routes = payload.get("routes")
+        if not isinstance(routes, list) or not routes:
+            raise ValueError("OSRM returned no route")
+        route = routes[0]
+        if not isinstance(route, dict):
+            raise ValueError("OSRM returned an invalid route")
+        legs = _road_legs_adapter.validate_python(route.get("legs"))
+        if len(legs) != len(request.points) - 1:
+            raise ValueError("OSRM returned an unexpected number of legs")
+    except ValueError as error:
+        raise HTTPException(
+            status_code=502,
+            detail={"message": "Local OSRM route geometry is unavailable"},
+        ) from error
+    return legs
 
 
 @router.get("/results", response_model=list[Run])

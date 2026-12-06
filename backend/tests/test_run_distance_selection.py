@@ -212,7 +212,7 @@ def test_selection_and_existing_default(
         calls.append(path)
         return _table(path)
 
-    monkeypatch.setattr(runs, "request_osrm_table", table)
+    monkeypatch.setattr(runs, "request_osrm", table)
     for selection in ({}, {"distance_provider": "haversine"}):
         detail = _run(client, **selection)
         _assert_done(detail, "haversine")
@@ -273,7 +273,7 @@ def test_failed_osrm_runs_do_not_switch_provider(
             payload["sources"][0]["distance"] = 101
         return payload
 
-    monkeypatch.setattr(runs, "request_osrm_table", table)
+    monkeypatch.setattr(runs, "request_osrm", table)
     detail = _run(client, distance_provider="osrm")
     assert detail["status"] == "failed"
     assert message in detail["error"]
@@ -297,7 +297,7 @@ def test_all_algorithms_with_real_25_point_table(
         tables.append(payload)
         return payload
 
-    monkeypatch.setattr(runs, "request_osrm_table", table)
+    monkeypatch.setattr(runs, "request_osrm", table)
     fingerprints = set()
     for algorithm in ALGORITHMS:
         for provider in ("haversine", "osrm"):

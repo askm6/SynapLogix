@@ -1,14 +1,53 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   cumulativeLengths,
   decodePolyline,
   encodePolyline,
+  loadRoadRoutes,
   pointAlong,
   simplify,
   splitAtWaypoints,
   type LatLon,
 } from './roads';
 import { makeRoadPath, truckStateAt, type Timeline } from './simulation';
+
+describe('local OSRM map geometry', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uses the same-origin API and joins requests split at the waypoint limit', async () => {
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      const { points } = JSON.parse(String(init.body)) as { points: LatLon[] };
+      return Response.json(points.slice(1).map((point, i) => ({
+        distance: 100,
+        steps: [{ geometry: encodePolyline([points[i], point], 6) }],
+      })));
+    });
+    vi.stubGlobal('fetch', fetch);
+    const points: LatLon[] = Array.from({ length: 61 }, (_, i) => [41.5, 2 + i / 1000]);
+    const onRoute = vi.fn();
+
+    expect(await loadRoadRoutes([{ key: 'local-route', points }], onRoute, true)).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    for (const [url] of fetch.mock.calls) expect(url).toMatch(/\/map\/osrm-route$/);
+    expect(onRoute.mock.calls[0][1].legs).toHaveLength(60);
+    expect(onRoute.mock.calls[0][1].legs[49]).toEqual(points.slice(49, 51));
+  });
+
+  it('returns a failed route for schematic rendering without calling public OSRM', async () => {
+    const fetch = vi.fn(async () => Response.json({}, { status: 502 }));
+    vi.stubGlobal('fetch', fetch);
+    const onRoute = vi.fn();
+
+    expect(await loadRoadRoutes(
+      [{ key: 'failed-local-route', points: [[41.5, 2], [41.6, 2.5]] }], onRoute, true,
+    )).toEqual(['failed-local-route']);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/\/map\/osrm-route$/), expect.anything(),
+    );
+    expect(onRoute).not.toHaveBeenCalled();
+  });
+});
 
 describe('road geometry', () => {
   it('decodes the reference polyline of the format specification', () => {

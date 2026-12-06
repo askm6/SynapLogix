@@ -244,7 +244,7 @@ export const es = {
   'distance.haversine': 'Haversine (estimación)',
   'distance.osrm': 'OSRM por carretera (perfil de automóvil)',
   'distance.fixed_matrix': 'Matriz fija',
-  'map.osrmSchematic': 'Trazado esquemático. Los kilómetros se calcularon con OSRM local (perfil de automóvil).',
+  'map.osrmLocal': 'Trazado solicitado a OSRM local (perfil de automóvil). Los kilómetros proceden de la matriz de la ejecución.',
   'map.illustrative': 'El trazado del mapa es orientativo. Los kilómetros proceden del cálculo de la ejecución.',
   'opt.algorithm': 'Algoritmo',
   'opt.timeLimit': 'Tiempo límite',
@@ -324,9 +324,7 @@ export const es = {
   'map.roadsLoading':
     'Trazando las rutas por carretera… {done} de {total} camiones.',
   'map.roadsFailed':
-    'No se pudo obtener el trazado por carretera de {n} rutas (sin ' +
-    'conexión con el servicio de rutas). Se muestran discontinuas entre ' +
-    'paradas.',
+    'No se pudo obtener el trazado por carretera de {n} rutas. Se muestran líneas discontinuas entre paradas.',
   'map.roadsRetry': 'Reintentar',
 
   'sim.title': 'Simulador',

@@ -52,12 +52,15 @@ function WheelZoomOnFocus() {
   return null;
 }
 
-function RoutingAttribution() {
+function RoutingAttribution({ local }: { local: boolean }) {
   const map = useMap();
+  const attribution = local
+    ? '<a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM (local)</a>'
+    : ROUTING_ATTRIBUTION;
   useEffect(() => {
-    map.attributionControl?.addAttribution(ROUTING_ATTRIBUTION);
-    return () => void map.attributionControl?.removeAttribution(ROUTING_ATTRIBUTION);
-  }, [map]);
+    map.attributionControl?.addAttribution(attribution);
+    return () => void map.attributionControl?.removeAttribution(attribution);
+  }, [map, attribution]);
   return null;
 }
 
@@ -319,6 +322,7 @@ function TruckLayer({
 export function RouteMap({
   timelines,
   failed,
+  localRoads = false,
   destinations,
   selected,
   onSelect,
@@ -328,6 +332,7 @@ export function RouteMap({
   /** Simulated clock; without one the trucks are hidden. */
   clock: SimClock | null;
   height?: number;
+  localRoads?: boolean;
 }) {
   const bounds = useMemo<LatLngBoundsExpression>(() => {
     const pts = timelines.flatMap((tl) => tl.points.map((p) => [p.lat, p.lon] as [number, number]));
@@ -363,7 +368,7 @@ export function RouteMap({
         <BaseMap />
         <WheelZoomOnFocus />
         <FitBounds bounds={bounds} />
-        {timelines.some((timeline) => timeline.road) && <RoutingAttribution />}
+        {timelines.some((timeline) => timeline.road) && <RoutingAttribution local={localRoads} />}
         <StaticLayers
           timelines={timelines}
           failed={failed}

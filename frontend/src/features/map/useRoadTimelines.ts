@@ -1,7 +1,6 @@
 /**
- * Adds the real road path to each timeline: from the API when it sends `geometry` (OSRM on the server),
- * otherwise from the public OSRM servers (lib/roads.ts). Routes arrive in batches; the map shows each
- * one as soon as its road is known.
+ * Load road geometry from the backend for local OSRM runs. Other runs can use supplied
+ * geometry or the existing public road lookup.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadRoadRoutes, splitAtWaypoints, type LatLon, type RoadRequest } from '@/lib/roads';
@@ -18,13 +17,12 @@ export interface RoadTimelines {
   retry: () => void;
 }
 
-export function useRoadTimelines(timelines: Timeline[], enabled = true): RoadTimelines {
+export function useRoadTimelines(timelines: Timeline[], local = false): RoadTimelines {
   const [roads, setRoads] = useState<Map<string, RoadPath>>(new Map());
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!enabled) return;
     const controller = new AbortController();
     let pending = new Map<string, RoadPath>();
     let flush: ReturnType<typeof setTimeout> | null = null;
@@ -43,7 +41,7 @@ export function useRoadTimelines(timelines: Timeline[], enabled = true): RoadTim
     for (const tl of timelines) {
       const id = tl.route.route_id;
       const points: LatLon[] = tl.points.map((p) => [p.lat, p.lon]);
-      if (tl.route.geometry?.length) {
+      if (!local && tl.route.geometry?.length) {
         publish(id, makeRoadPath(splitAtWaypoints(tl.route.geometry, points)));
         continue;
       }
@@ -55,7 +53,7 @@ export function useRoadTimelines(timelines: Timeline[], enabled = true): RoadTim
     void loadRoadRoutes(requests, (key, route) => {
       if (controller.signal.aborted) return;
       for (const id of idsByKey.get(key) ?? []) publish(id, makeRoadPath(route.legs));
-    }).then((failedKeys) => {
+    }, local).then((failedKeys) => {
       if (controller.signal.aborted || !failedKeys.length) return;
       const ids = failedKeys.flatMap((key) => idsByKey.get(key) ?? []);
       setFailed((prev) => new Set([...prev, ...ids]));
@@ -64,11 +62,11 @@ export function useRoadTimelines(timelines: Timeline[], enabled = true): RoadTim
       controller.abort();
       if (flush) clearTimeout(flush);
     };
-  }, [timelines, attempt, enabled]);
+  }, [timelines, attempt, local]);
 
   const enriched = useMemo(
-    () => (enabled ? timelines.map((tl) => ({ ...tl, road: roads.get(tl.route.route_id) })) : timelines),
-    [timelines, roads, enabled],
+    () => timelines.map((tl) => ({ ...tl, road: roads.get(tl.route.route_id) })),
+    [timelines, roads],
   );
   const ready = enriched.filter((tl) => tl.road).length;
   const retry = useCallback(() => {
