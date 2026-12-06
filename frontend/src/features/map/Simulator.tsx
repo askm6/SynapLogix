@@ -164,6 +164,7 @@ const TruckList = memo(function TruckList({
 export function Simulator({
   timelines,
   failed,
+  localRoads,
   destinations,
   selected,
   onSelect,
@@ -172,6 +173,7 @@ export function Simulator({
   timelines: Timeline[];
   /** Routes whose road path could not be obtained. */
   failed?: ReadonlySet<string>;
+  localRoads?: boolean;
   destinations: Destination[];
   selected: string | null;
   onSelect: (routeId: string | null) => void;
@@ -227,6 +229,7 @@ export function Simulator({
         <RouteMap
           timelines={timelines}
           failed={failed}
+          localRoads={localRoads}
           destinations={destinations}
           selected={selected}
           onSelect={onSelect}

@@ -32,10 +32,10 @@ class OsrmMatrixError(ValueError):
 
 def request_local_table(port: int, path: str) -> object:
     """Keep the original comparison command on loopback."""
-    return request_osrm_table("127.0.0.1", port, path)
+    return request_osrm("127.0.0.1", port, path)
 
 
-def request_osrm_table(
+def request_osrm(
     host: str,
     port: int,
     path: str,
@@ -52,12 +52,12 @@ def request_osrm_table(
         response = connection.getresponse()
         body = response.read(max_response_bytes + 1)
         if len(body) > max_response_bytes:
-            raise OsrmMatrixError("OSRM table exceeds the response size limit")
+            raise OsrmMatrixError("OSRM response exceeds the response size limit")
         try:
             payload = json.loads(body)
         except (ValueError, UnicodeError) as error:
             raise OsrmMatrixError(
-                f"OSRM table is not valid JSON (HTTP {response.status})"
+                f"OSRM response is not valid JSON (HTTP {response.status})"
             ) from error
         if response.status == 200:
             return payload

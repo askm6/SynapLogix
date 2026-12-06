@@ -68,7 +68,7 @@ if ($disk.AvailableFreeSpace -lt $minDisk) {
 }
 $dockerMemory = [long](Invoke-Docker info --format '{{.MemTotal}}')
 if ($dockerMemory -lt $minDockerMemory) {
-    throw ("$Region needs $($minDockerMemory / 1GB) GiB of Docker RAM. " +
+    throw ("$Region preparation budget: $($minDockerMemory / 1GB) GiB of Docker RAM. " +
         'The check stopped before downloading or processing the map.')
 }
 

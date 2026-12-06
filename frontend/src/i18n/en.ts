@@ -242,7 +242,7 @@ export const en: Record<MessageKey, string> = {
   'distance.haversine': 'Haversine (estimate)',
   'distance.osrm': 'OSRM road distances (car profile)',
   'distance.fixed_matrix': 'Fixed matrix',
-  'map.osrmSchematic': 'Schematic route. Kilometres were calculated by local OSRM using the car profile.',
+  'map.osrmLocal': 'Geometry requested from local OSRM (car profile). Kilometres come from the run matrix.',
   'map.illustrative': 'The route shown is illustrative. Kilometres come from the run calculation.',
   'opt.algorithm': 'Algorithm',
   'opt.timeLimit': 'Time limit',
@@ -319,8 +319,7 @@ export const en: Record<MessageKey, string> = {
   'map.roadsLoading':
     'Drawing the routes along the roads… {done} of {total} trucks.',
   'map.roadsFailed':
-    'The road path of {n} routes could not be obtained (no connection to ' +
-    'the routing service). They are shown dashed between stops.',
+    'The road path of {n} routes could not be obtained. They are shown dashed between stops.',
   'map.roadsRetry': 'Retry',
 
   'sim.title': 'Simulator',

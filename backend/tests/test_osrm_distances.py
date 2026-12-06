@@ -5,7 +5,10 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
+from app.api import optimize
+from app.main import app
 from app.optim.distances import FixedMatrixProvider
 from app.optim import osrm_distances
 from app.optim.osrm_distances import OsrmMatrixError, prepare_osrm_provider
@@ -13,6 +16,44 @@ from app.optim.runs import Problem, solve
 from scripts.compare_road_distances import FIXTURE, compare, controlled_problem
 from synaplogix.data import DEPOT
 from synaplogix.models import Destination
+
+
+def test_map_requests_bounded_geometry_from_configured_osrm(monkeypatch):
+    seen = []
+
+    def request(host, port, path, **options):
+        seen.append((host, port, path, options))
+        return {
+            "code": "Ok",
+            "routes": [{"legs": [
+                {"distance": 1000, "steps": [{"geometry": "abc"}]},
+            ]}],
+        }
+
+    settings = optimize.get_settings().model_copy(
+        update={"osrm_host": "osrm", "osrm_port": 5500},
+    )
+    monkeypatch.setattr(optimize, "get_settings", lambda: settings)
+    monkeypatch.setattr(optimize, "request_osrm", request)
+    client = TestClient(app)
+    points = [[41.5381, 2.4447], [41.55, 2.45]]
+    response = client.post("/map/osrm-route", json={"points": points})
+    assert response.status_code == 200
+    assert response.json()[0]["steps"] == [{"geometry": "abc"}]
+    host, port, path, _ = seen[0]
+    assert (host, port) == ("osrm", 5500)
+    assert path.startswith("/route/v1/driving/2.4447000,41.5381000;")
+    assert "geometries=polyline6" in path
+    assert client.post("/map/osrm-route", json={
+        "points": points * 26,
+    }).status_code == 422
+    assert len(seen) == 1
+
+    monkeypatch.setattr(optimize, "request_osrm",
+                        lambda *_, **__: {"code": "NoRoute"})
+    assert client.post("/map/osrm-route", json={
+        "points": points,
+    }).status_code == 502
 
 
 def test_262_point_table_preserves_directions_and_kilometres():

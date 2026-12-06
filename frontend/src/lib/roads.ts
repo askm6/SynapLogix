@@ -11,6 +11,9 @@
  * Results are kept in memory and in localStorage (simplified to 2 m, which is invisible even at street
  * level), so a route is fetched once per browser.
  */
+import { z } from 'zod';
+import { http } from '@/services/api/client';
+
 export type LatLon = [number, number];
 
 const OSRM_SERVERS = [
@@ -271,6 +274,23 @@ export interface RoadRequest {
 }
 
 const MAX_WAYPOINTS = 50;
+const localLegsSchema = z.array(
+  z.object({
+    distance: z.number().nonnegative(),
+    steps: z.array(z.object({ geometry: z.string().min(1) })).min(1),
+  }),
+);
+
+async function fetchLocalLegs(points: LatLon[]): Promise<OsrmLeg[]> {
+  const legs: OsrmLeg[] = [];
+  for (let first = 0; first < points.length - 1; first += MAX_WAYPOINTS - 1) {
+    const chunk = points.slice(first, first + MAX_WAYPOINTS);
+    const batch = await http.post('/map/osrm-route', localLegsSchema, { points: chunk }, 35_000);
+    if (batch.length !== chunk.length - 1) throw new Error('Invalid local OSRM leg count');
+    legs.push(...batch);
+  }
+  return legs;
+}
 
 /**
  * Road routes for many trucks. Cached routes are returned at once; the rest are chained into as few
@@ -281,6 +301,7 @@ const MAX_WAYPOINTS = 50;
 export async function loadRoadRoutes(
   requests: RoadRequest[],
   onRoute: (key: string, route: RoadRoute) => void,
+  local = false,
 ): Promise<string[]> {
   const missing: RoadRequest[] = [];
   const waiting: Promise<void>[] = [];
@@ -289,8 +310,8 @@ export async function loadRoadRoutes(
   for (const request of requests) {
     if (seen.has(request.key)) continue;
     seen.add(request.key);
-    const cached = cachedRoadRoute(request.key);
-    const pending = inFlight.get(request.key);
+    const cached = local ? null : cachedRoadRoute(request.key);
+    const pending = local ? undefined : inFlight.get(request.key);
     if (cached) onRoute(request.key, cached);
     else if (pending)
       waiting.push(
@@ -303,7 +324,7 @@ export async function loadRoadRoutes(
   const batches: { points: LatLon[]; routes: { request: RoadRequest; firstLeg: number }[] }[] = [];
   for (const request of missing) {
     let batch = batches[batches.length - 1];
-    if (!batch || batch.points.length + request.points.length > MAX_WAYPOINTS) {
+    if (!batch || local || batch.points.length + request.points.length > MAX_WAYPOINTS) {
       batch = { points: [], routes: [] };
       batches.push(batch);
     }
@@ -316,7 +337,7 @@ export async function loadRoadRoutes(
   }
 
   const results = batches.map((batch) => {
-    const fetched = oneAtATime(() => fetchLegs(batch.points)).then(
+    const fetched = oneAtATime(() => (local ? fetchLocalLegs(batch.points) : fetchLegs(batch.points))).then(
       (legs) => {
         const routes = new Map<string, RoadRoute>();
         for (const { request, firstLeg } of batch.routes) {
@@ -325,15 +346,16 @@ export async function loadRoadRoutes(
             legs: own.map(legPath),
             km: own.reduce((sum, leg) => sum + leg.distance, 0) / 1000,
           };
-          memory.set(request.key, route);
-          writeStorage(request.key, route);
+          if (!local) {
+            memory.set(request.key, route);
+            writeStorage(request.key, route);
+          }
           routes.set(request.key, route);
         }
         return routes;
       },
-      () => new Map<string, RoadRoute>(),
-    );
-    for (const { request } of batch.routes) {
+    ).catch(() => new Map<string, RoadRoute>());
+    for (const { request } of local ? [] : batch.routes) {
       const one = fetched.then((routes) => routes.get(request.key) ?? null);
       inFlight.set(request.key, one);
       void one.finally(() => inFlight.delete(request.key));

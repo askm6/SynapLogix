@@ -73,7 +73,7 @@ from app.optim.distances import (
 from app.optim.ortools_vrp import solve_ortools
 from app.optim.osrm_distances import (
     prepare_osrm_provider,
-    request_osrm_table,
+    request_osrm,
 )
 from app.services.fuel_prices import fuel_prices
 
@@ -477,7 +477,7 @@ def execute(
                 provider = prepare_osrm_provider(
                     problem.destinations,
                     partial(
-                        request_osrm_table, settings.osrm_host,
+                        request_osrm, settings.osrm_host,
                         settings.osrm_port, timeout=settings.osrm_timeout_s,
                         max_response_bytes=settings.osrm_max_response_bytes,
                     ),

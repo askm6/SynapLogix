@@ -10,7 +10,7 @@ docs/data/schema-mapping.md).
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -100,6 +100,23 @@ class OptimizeRequest(BaseModel):
     algorithm: Algorithm
     time_limit_s: int = Field(ge=1, le=600)
     distance_provider: DistanceProviderName = "haversine"
+
+
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+
+
+class RoadRouteRequest(BaseModel):
+    points: list[tuple[Latitude, Longitude]] = Field(min_length=2, max_length=50)
+
+
+class RoadStep(BaseModel):
+    geometry: str = Field(min_length=1)
+
+
+class RoadLeg(BaseModel):
+    distance: float = Field(ge=0, allow_inf_nan=False)
+    steps: list[RoadStep] = Field(min_length=1)
 
 
 class OptimizeResponse(BaseModel):

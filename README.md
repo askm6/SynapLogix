@@ -40,7 +40,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
 | REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalogue and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`), the fuel prices of Mataró (`/fuel-prices`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it. Runs in Docker next to SQL Server (`docker compose up`) or with uvicorn on the host |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
-| OSRM | Optional local car-profile distances for API runs. The map identifies schematic local OSRM routes and uses public road paths for other runs |
+| OSRM | Optional local car-profile distances for API runs. The map requests local OSRM geometry for OSRM runs and uses public road paths for other runs |
 
 ### Calculation core
 
@@ -55,7 +55,7 @@ The calculation core lives in `backend/synaplogix`:
 
 ### Web interface
 
-The web interface is in `frontend/` (React, TypeScript and Vite; Leaflet with OpenFreeMap vector tiles drawn by MapLibre GL, with schematic legs for local OSRM runs and illustrative public road paths for other runs). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
+The web interface is in `frontend/` (React, TypeScript and Vite; Leaflet with OpenFreeMap vector tiles drawn by MapLibre GL, with local OSRM geometry and illustrative public road paths for other runs). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
 
 ### Backend and database
 
@@ -252,9 +252,11 @@ and replace `.osrm-local/compose.env` with
 `.osrm-local/compose.peninsula.env` in the start command. The preparation
 stores both graphs separately and clips the Spain extract with an offshore
 polygon that excludes the Canary and Balearic archipelagos and North African
-territories. Reserve 25 GiB of disk and 12 GiB of Docker RAM. The preflight
-checks run before the download. The national graph and the 262-point
-`GEN0003` matrix still need to be verified on a machine with those resources.
+territories. The preparation budget is 25 GiB of disk and 12 GiB of
+Docker RAM. These are estimates for this workflow. The preflight checks
+this budget before the download. The available 3.7 GiB of Docker RAM left
+the mainland graph and the 262-point
+`GEN0003` matrix pending.
 
 The script reuses a graph for identical inputs. Use `-RefreshMap` to fetch a
 new snapshot, then run `up -d` again to mount the selected graph.
@@ -262,8 +264,10 @@ new snapshot, then run `up -d` again to mount the selected graph.
 The local HTTP service provides both `/table` and `/route`. The table
 uses distances in metres before conversion to kilometres in the comparison.
 The clip can affect routes near its border. The optimisation form chooses
-the provider and the result and CSV report its provenance. For local OSRM
-runs the map labels its lines as schematic and skips public road lookups.
+the provider and the result and CSV report its provenance. For local OSRM runs the API requests `/route` geometry from the same
+configured OSRM service. If a route cannot be drawn, the map shows dashed
+schematic legs and offers a retry. The geometry is recreated in stop order.
+The saved kilometres still come from the original distance matrix.
 For Haversine runs the displayed road line, when available, is illustrative.
 
 With `--public-road-access`, both providers use the same coordinate
