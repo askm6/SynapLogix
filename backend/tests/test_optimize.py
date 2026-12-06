@@ -384,13 +384,8 @@ def test_fixed_distances_are_stored_without_haversine_notice(
 
     def solve_with_fixed_distances(problem, algorithm, seconds, **kwargs):
         matrix = distance_matrix(problem.destinations)
-        return solve(
-            problem,
-            algorithm,
-            seconds,
-            distance_provider=FixedMatrixProvider(matrix),
-            **kwargs,
-        )
+        kwargs["distance_provider"] = FixedMatrixProvider(matrix)
+        return solve(problem, algorithm, seconds, **kwargs)
 
     monkeypatch.setattr(runs, "solve", solve_with_fixed_distances)
     monkeypatch.setattr(runs, "fuel_prices", FixedPrice(1.5))

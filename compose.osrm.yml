@@ -10,7 +10,7 @@ services:
       - --threads
       - "4"
       - --max-table-size
-      - "12"
+      - "25"
       - /data/experiment.osrm
     ports:
       - "127.0.0.1:5000:5000"
