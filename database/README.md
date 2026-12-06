@@ -2,7 +2,7 @@
 
 SynapLogix uses the class database **BDIADelivery** on **SQL Server 2022**, run locally with Docker Compose. It replaces the PostgreSQL database planned in the P1 report (decision DEC-10 in [docs/decisions.md](../docs/decisions.md)).
 
-![Entity-relationship model of BDIADelivery](../docs/diagrams/fig3-entidad-relacion.png)
+![Entity-relationship model of BDIADelivery](../docs/diagrams/fig3-entity-relationship.png)
 
 ## Tables
 

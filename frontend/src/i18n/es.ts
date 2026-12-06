@@ -42,6 +42,7 @@ export const es = {
   'fuel.stations': '{n} estaciones',
   'fuel.range': 'De {min} a {max} · {stations}',
   'fuel.source': 'Fuente: {source}',
+  'fuel.demoSource': 'datos de demostración, sin conexión al Ministerio',
   'topbar.reset': 'Restablecer demo',
   'topbar.resetHint':
     'Borra los escenarios, flotas y ejecuciones creados y vuelve a los ' +
@@ -162,6 +163,9 @@ export const es = {
   'gen.seed': 'Semilla',
   'gen.submit': 'Generar escenario',
   'gen.presets': 'Plantillas de la memoria',
+  'gen.preset.s1': 'S1 Pequeño',
+  'gen.preset.s2': 'S2 Mediano',
+  'gen.preset.s3': 'S3 Enunciado',
   'gen.done': 'Escenario «{name}» generado: {n} pedidos.',
 
   'import.title': 'Importar ficheros',

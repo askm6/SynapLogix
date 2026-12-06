@@ -1,0 +1,216 @@
+// Figure 3. Entity-relationship model of the BDIADelivery database on SQL Server (Graphviz source; PNG with
+// docs/diagrams/render.mjs). Tables, columns, types and keys exactly as they exist in the database; the class tables and
+// columns keep their Spanish names. Laid out by hand in three columns (neato with fixed positions, in inches).
+digraph er {
+  graph [layout=neato, splines=line, label="Figure 3. Entity-relationship model of BDIADelivery on SQL Server\nLight blue: class tables. Dark blue: application tables (the imported tables extend the class catalogue without changing it).\nPK = primary key, FK = foreign key, UQ = unique, IX = index IX_Ejecuciones_Escenario (IdEscenario, Estado).\nEach line joins one row (bar) to many rows (crow's foot).", fontname="Helvetica", fontsize=14, labelloc=b, pad=0.3, bgcolor="white"];
+  node  [fontname="Helvetica", fontsize=12, shape=plain];
+  edge  [color="#555555", penwidth=1.3, arrowhead=crow, arrowtail=tee, dir=both, arrowsize=1.1];
+
+  Provincias [pos="1.86,-0.44!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Provincias</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdProvincia INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+    </TABLE>>];
+
+  Destinos [pos="1.86,-2.59!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Destinos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdDestino INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Direccion VARCHAR(200)</TD></TR>
+      <TR><TD ALIGN="LEFT">Ciudad VARCHAR(100)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="prov">IdProvincia INT NULL (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Pais VARCHAR(50)</TD></TR>
+      <TR><TD ALIGN="LEFT">CodigoPostal VARCHAR(10) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Latitud, Longitud DECIMAL(10,7) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Coordenadas GEOGRAPHY (SRID 4326)</TD></TR>
+    </TABLE>>];
+
+  Clientes [pos="6.20,-0.86!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Clientes</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdCliente INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">CIF VARCHAR(20) NULL (UQ)</TD></TR>
+      <TR><TD ALIGN="LEFT">Telefono VARCHAR(20) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Email VARCHAR(150) NULL</TD></TR>
+    </TABLE>>];
+
+  Pedidos [pos="6.20,-2.87!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Pedidos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdPedido BIGINT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaPedido DATETIME = GETDATE()</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="cli">IdCliente INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="dest">IdDestino INT (FK)</TD></TR>
+    </TABLE>>];
+
+  Productos [pos="10.35,-0.86!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>Productos</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdProducto INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre VARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioVenta DECIMAL(10,2)</TD></TR>
+      <TR><TD ALIGN="LEFT">TiempoFabricacionMedioDias INT ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">CaducidadDias INT &gt; 0</TD></TR>
+    </TABLE>>];
+
+  LineasPedido [pos="10.35,-2.87!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#3AA7FF"><FONT COLOR="white"><B>LineasPedido</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ped">IdPedido BIGINT (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumeroLinea SMALLINT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="prod">IdProducto INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Cantidad SMALLINT 1–500</TD></TR>
+    </TABLE>>];
+
+  Escenarios [pos="1.86,-5.86!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Escenarios</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdEscenario VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">Tipo, Origen VARCHAR(10)</TD></TR>
+      <TR><TD ALIGN="LEFT">Semilla, NumPedidos INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">MediaLineas, MaxUnidades INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">NumLineas INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">TotalUnidades BIGINT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  PedidosEscenario [pos="6.20,-5.44!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PedidosEscenario</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdPedido VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Orden INT (UQ)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaPedido DATE</TD></TR>
+      <TR><TD ALIGN="LEFT">IdCliente, IdDestino VARCHAR(20)</TD></TR>
+    </TABLE>>];
+
+  LineasPedidoEscenario [pos="10.35,-5.30!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>LineasPedidoEscenario</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ped">IdEscenario, IdPedido (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumeroLinea SMALLINT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdProducto VARCHAR(20)</TD></TR>
+      <TR><TD ALIGN="LEFT">Cantidad INT &gt; 0</TD></TR>
+    </TABLE>>];
+
+  ConfiguracionesFlota [pos="1.86,-8.58!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>ConfiguracionesFlota</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdFlota INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">CapacidadUnidades INT &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">VelocidadKmh DECIMAL(7,2) &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">ConsumoLitros100Km DECIMAL(5,2) &gt; 0, ≤ 100</TD></TR>
+      <TR><TD ALIGN="LEFT">HorasMaxConduccion DECIMAL(5,2) NULL &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME (Mataró time)</TD></TR>
+    </TABLE>>];
+
+  Ejecuciones [pos="6.20,-10.14!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Ejecuciones</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdEjecucion INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="esc">IdEscenario VARCHAR(20) (FK, IX)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="flota">IdFlota INT (FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Algoritmo VARCHAR(20) · Estado VARCHAR(10)</TD></TR>
+      <TR><TD ALIGN="LEFT">LimiteTiempoS INT · Progreso DECIMAL(4,3)</TD></TR>
+      <TR><TD ALIGN="LEFT">Mensaje VARCHAR(30) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Error NVARCHAR(400) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">NumCamiones, PedidosServidos INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">CotaInferiorCamiones INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">NumPedidosInviables INT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">KmTotales, HorasTotales DECIMAL(12,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">CosteTotal DECIMAL(14,2) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FactorCargaMedio DECIMAL(4,3) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">MargenCaducidadMedioH DECIMAL(10,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">TiempoCalculoS DECIMAL(10,3) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">ConsumoLitros100Km DECIMAL(5,2) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioGasoleo DECIMAL(6,3) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">OrigenPrecio VARCHAR(10) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">LitrosCombustible DECIMAL(12,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Ingresos, Beneficio DECIMAL(16,2) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">IngresosPerdidos DECIMAL(16,2) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">ErroresValidacion NVARCHAR(MAX) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaCreacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  PedidosInviables [pos="10.35,-7.16!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PedidosInviables</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ej">IdEjecucion INT (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdPedido VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Motivo VARCHAR(20)</TD></TR>
+      <TR><TD ALIGN="LEFT">Unidades INT</TD></TR>
+    </TABLE>>];
+
+  Rutas [pos="10.35,-9.73!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Rutas</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="id">IdRuta INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ej">IdEjecucion INT (FK, UQ)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumeroCamion SMALLINT (UQ)</TD></TR>
+      <TR><TD ALIGN="LEFT">Km, DuracionH DECIMAL(10,1)</TD></TR>
+      <TR><TD ALIGN="LEFT">Unidades INT · FactorCarga DECIMAL(4,3)</TD></TR>
+      <TR><TD ALIGN="LEFT">Salida, Regreso DATETIME2(0)</TD></TR>
+      <TR><TD ALIGN="LEFT">LitrosCombustible DECIMAL(10,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">CosteCombustible DECIMAL(12,2) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">Ingresos DECIMAL(14,2) NULL</TD></TR>
+    </TABLE>>];
+
+  Paradas [pos="10.35,-12.59!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>Paradas</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT" PORT="ruta">IdRuta INT (PK, FK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Orden SMALLINT (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdPedido VARCHAR(20)</TD></TR>
+      <TR><TD ALIGN="LEFT">IdDestino VARCHAR(20)</TD></TR>
+      <TR><TD ALIGN="LEFT">LlegadaEstimada DATETIME2(0)</TD></TR>
+      <TR><TD ALIGN="LEFT">MargenCaducidadH DECIMAL(10,1)</TD></TR>
+    </TABLE>>];
+
+  ProductosImportados [pos="1.86,-11.01!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>ProductosImportados</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdProducto VARCHAR(20) (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(150)</TD></TR>
+      <TR><TD ALIGN="LEFT">PrecioVenta DECIMAL(10,2) ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">TiempoFabricacionMedioDias INT ≥ 0</TD></TR>
+      <TR><TD ALIGN="LEFT">CaducidadDias INT &gt; 0</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaImportacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  DestinosImportados [pos="10.35,-14.88!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>DestinosImportados</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdDestino VARCHAR(20) (PK) ≠ D000</TD></TR>
+      <TR><TD ALIGN="LEFT">Nombre NVARCHAR(200)</TD></TR>
+      <TR><TD ALIGN="LEFT">Latitud, Longitud DECIMAL(10,7)</TD></TR>
+      <TR><TD ALIGN="LEFT">KmDesdeMataro DECIMAL(10,1) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaImportacion DATETIME2(0)</TD></TR>
+    </TABLE>>];
+
+  PreciosCombustible [pos="1.86,-13.44!", label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3" COLOR="#333333">
+      <TR><TD BGCOLOR="#0A6FC2"><FONT COLOR="white"><B>PreciosCombustible</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">IdLectura INT IDENTITY (PK)</TD></TR>
+      <TR><TD ALIGN="LEFT">Municipio NVARCHAR(100)</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaFuente DATETIME2(0) NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FechaLectura DATETIME2(0)</TD></TR>
+      <TR><TD ALIGN="LEFT">NumEstaciones INT</TD></TR>
+      <TR><TD ALIGN="LEFT">Precios NVARCHAR(MAX) (JSON)</TD></TR>
+    </TABLE>>];
+
+  Provincias:s -> Destinos:n;
+  Clientes:s -> Pedidos:n;
+  Productos:s -> LineasPedido:n;
+  Destinos:id:e -> Pedidos:dest:w;
+  Pedidos:id:e -> LineasPedido:ped:w;
+  Escenarios:id:e -> PedidosEscenario:esc:w;
+  Escenarios:id:e -> Ejecuciones:esc:w;
+  PedidosEscenario:id:e -> LineasPedidoEscenario:ped:w;
+  ConfiguracionesFlota:id:e -> Ejecuciones:flota:w;
+  Ejecuciones:id:e -> PedidosInviables:ej:w;
+  Ejecuciones:id:e -> Rutas:ej:w;
+  Rutas:s -> Paradas:n;
+}

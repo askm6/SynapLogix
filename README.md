@@ -40,7 +40,7 @@ A truck leaves Mataró at 08:00 on the latest ready date among the orders it car
 | Database (SQL Server, class database `BDIADelivery`) | Running in Docker, restored from the class backup, with Alembic migrations; application tables for scenarios, fleets and optimization runs |
 | REST API (FastAPI) | Every endpoint of the API contract: `GET /health`, the catalogue and its imports (`/products`, `/destinations`, `POST /products/import`, `POST /destinations/import`), scenarios and their orders (`/scenarios`, `POST /scenarios/generate`, `POST /orders/import`, `DELETE /scenarios/{id}`, `/orders`, `/orders/lines`), the fleet configurations (`/fleet`), the fuel prices of Mataró (`/fuel-prices`) and optimization with its results (`POST /optimize`, `/results`); every screen works against it. Runs in Docker next to SQL Server (`docker compose up`) or with uvicorn on the host |
 | OR-Tools | Integrated in the API (`algorithm: ortools`) |
-| OSRM | Not started: distances are Haversine × 1.25 |
+| OSRM | Not run by the backend: distances are Haversine × 1.25. The map draws each route along the roads with the public OSRM servers |
 
 ### Calculation core
 
@@ -55,11 +55,11 @@ The calculation core lives in `backend/synaplogix`:
 
 ### Web interface
 
-The web interface is in `frontend/` (React, TypeScript, Vite and Leaflet with OpenStreetMap tiles). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
+The web interface is in `frontend/` (React, TypeScript and Vite; Leaflet with OpenFreeMap vector tiles drawn by MapLibre GL, and road paths from the public OSRM servers). It has the Home, Data, Fleet, Optimization, Results, Map and Compare screens, in Spanish and English, with dark and light themes, and a truck simulator on the map. It can also run on its own (demo mode): a mock service layer with the same entities and endpoints as the API, and an in-browser port of the calculation core. Setting `VITE_USE_MOCKS=false` connects it to the API. See [frontend/README.md](frontend/README.md), which also documents the API contract the backend implements.
 
 ### Backend and database
 
-The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database of the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
+The backend uses the class database **`BDIADelivery` on SQL Server 2022** (decision DEC-10, replacing the PostgreSQL database first planned in the P1 report), run with Docker Compose and restored from the class backup, so the whole team works with the same data (47 provinces, 500 customers, 1,500 destinations, 10,000 products, 133 orders and 17,689 order lines). The backup and the class MySQL dump are identical row by row, and `backend/scripts/verify_class_db.py` checks that a database is complete and correct. Its tables keep their Spanish names (`Clientes`, `Provincias`, `Destinos`, `Productos`, `Pedidos`, `LineasPedido`); the API translates them to the contract of the frontend, following [docs/data/schema-mapping.md](docs/data/schema-mapping.md). See [database/README.md](database/README.md).
 
 The FastAPI application (`backend/app`) connects to it with SQLAlchemy and pyodbc and exposes `GET /health` (API and database status, rows per table), the catalogue reads, the fleet configurations and the optimization runs of the API contract, and the interactive documentation at `/docs` (the API's own address opens it). Every error answers in the contract's format, `{"detail": {"message", "field"}}`: invalid input `422`, unknown identifiers `404`, conflicts `409`, the database unreachable `503` and anything unexpected `500` (with the CORS headers, so the interface can show it). Schema changes go through Alembic migrations (`backend/migrations`); the application's own tables are added there without changing the class tables: `ConfiguracionesFlota` (`0002`), the optimization runs (`0003`), the scenarios (`0004`), the imports (`0005`), the scenario sequences (`0006`), the fuel costs (`0007`), the Mataró time defaults (`0008`) and the stored scenario totals (`0009`). The SQLAlchemy models match the database exactly (Alembic finds no differences) and the backend passes mypy with no errors.
 
@@ -99,7 +99,7 @@ Measured on a laptop with the largest scenario the generator allows (5,000 order
 
 ### Not implemented yet
 
-The OSRM routing engine: distances are Haversine × 1.25.
+An OSRM routing engine run next to the API: the backend's distances are Haversine × 1.25, and only the map draws the roads, with the public OSRM servers.
 
 ## Repository structure
 
@@ -111,7 +111,7 @@ backend/
     routing.py           distances, Clarke-Wright, simulated annealing, validator and KPIs
   tests/
     test_core.py         unit tests PU-01 to PU-09 and the metaheuristic test
-  benchmark.py           scenarios S1-S3 and scalability test (writes benchmark_results.json)
+  benchmark.py           scenarios S1-S3 and scalability test with the three algorithms (writes benchmark_results.json)
   benchmark_results.json results of the latest benchmark run
   measure_coverage.py    line coverage of the calculation core
   app/
@@ -143,7 +143,7 @@ data/
   destinations.csv       Mataró (D000) and the 47 mainland provincial capitals (D001-D047): all of mainland Spain
 docs/
   requirements.md, decisions.md, data/schema-mapping.md
-  diagrams/              figures 2 (architecture) and 3 (entity-relationship), .dot sources, SVG and PNG
+  diagrams/              figures 1 to 4 of the report (use cases, architecture, entity-relationship, scalability): sources, SVG and PNG
 frontend/
   src/                   screens, map and simulator, service layer (HTTP and mock), types and texts
   e2e/                   Playwright tests: scenarios E1 and E5, every screen, and the layout from 320 to 1536 px
@@ -166,7 +166,7 @@ pip install -r requirements.txt
 python -m pytest -q                  # unit tests (database tests are skipped without SQL Server)
 python -m mypy app synaplogix tests migrations --ignore-missing-imports   # type check (no errors)
 python measure_coverage.py           # line coverage of the calculation core
-python benchmark.py                  # scenarios S1-S3 and scalability (about 4 minutes)
+python benchmark.py                  # scenarios S1-S3 and scalability, with the three algorithms (about 8 minutes)
 ```
 
 ### Database and API
@@ -219,17 +219,17 @@ All files use a semicolon as the field separator and a dot as the decimal separa
 
 ## Results
 
-These results come from `backend/benchmark.py` (`benchmark_results.json`), which runs the calculation core at a fixed cost per km, as the P1 report did: a test fleet of 60,000 units per truck, 70 km/h and €1.10 per km, with no driving-time limit, estimated distances and the 47 mainland provincial capitals. The simulated annealing runs for 10, 30 and 60 seconds in S1, S2 and S3.
+These results come from `backend/benchmark.py` (`benchmark_results.json`), which runs the three algorithms of the API at a fixed cost per km, as the P1 report did: a test fleet of 60,000 units per truck, 70 km/h and €1.10 per km, with no driving-time limit, estimated distances and the 47 mainland provincial capitals. The simulated annealing and OR-Tools start from Clarke-Wright and run for 10, 30 and 60 seconds in S1, S2 and S3.
 
-| Scenario | Orders | Clarke-Wright | Simulated annealing | Lower bound | Infeasible orders |
-|----------|-------:|--------------:|--------------------:|------------:|------------------:|
-| S1       |     50 | 24 trucks · 35,994 km | 21 trucks · 33,178 km |          19 |  2 |
-| S2       |    200 | 95 trucks · 127,147 km | 85 trucks · 117,241 km |          76 | 16 |
-| S3       |    500 | 236 trucks · 324,785 km | 214 trucks · 296,482 km |         199 | 26 |
+| Scenario | Orders | Clarke-Wright | Simulated annealing | OR-Tools | Lower bound | Infeasible orders |
+|----------|-------:|--------------:|--------------------:|---------:|------------:|------------------:|
+| S1       |     50 | 24 trucks · 35,994 km | 21 trucks · 33,178 km | 21 trucks · 33,400 km |          19 |  2 |
+| S2       |    200 | 95 trucks · 127,147 km | 85 trucks · 117,241 km | 84 trucks · 118,459 km |          76 | 16 |
+| S3       |    500 | 236 trucks · 324,785 km | 214 trucks · 296,742 km | 217 trucks · 307,834 km |         199 | 26 |
 
-No solution violates the capacity or expiry constraints. Infeasible orders cannot reach their destination before expiring, even on a direct route, so they are reported with their reason and excluded from the plan. The simulated annealing uses 9 to 13 % fewer trucks than Clarke-Wright.
+No solution violates the capacity or expiry constraints. Infeasible orders cannot reach their destination before expiring, even on a direct route, so they are reported with their reason and excluded from the plan. Both optimizers use 8 to 13 % fewer trucks than Clarke-Wright, and neither always wins: OR-Tools needs one truck fewer in S2, the simulated annealing three fewer in S3.
 
-The project report (sections 7.3 to 7.5) still shows an earlier run that also included Portugal and Andorra; these are the current figures.
+Sections 7.3 to 7.5 of the project report show these same figures; figure 4 (scalability) is drawn from the same file.
 
 ## Creators
 

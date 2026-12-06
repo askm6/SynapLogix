@@ -74,7 +74,7 @@ const DEFAULT_FLEET: FleetConfig = {
 const DEMO_FUEL: Omit<FuelPrices, 'read_at' | 'published_at'> = {
   municipality: 'Mataró',
   status: 'reference',
-  source: 'Datos de demostración (sin conexión al Ministerio)',
+  source: 'Demo data, with no connection to the Ministry',
   stations: 0,
   diesel_eur_l: 1.45,
   fuels: [
@@ -82,7 +82,14 @@ const DEMO_FUEL: Omit<FuelPrices, 'read_at' | 'published_at'> = {
     { code: 'gasoleo_premium', name: 'Gasoleo Premium', average: 1.539, min: 1.539, max: 1.539, stations: 0 },
     { code: 'gasolina_95_e5', name: 'Gasolina 95 E5', average: 1.509, min: 1.509, max: 1.509, stations: 0 },
     { code: 'gasolina_98_e5', name: 'Gasolina 98 E5', average: 1.649, min: 1.649, max: 1.649, stations: 0 },
-    { code: 'gases_licuados_del_petroleo', name: 'Gases licuados del petróleo', average: 0.989, min: 0.989, max: 0.989, stations: 0 },
+    {
+      code: 'gases_licuados_del_petroleo',
+      name: 'Gases licuados del petróleo',
+      average: 0.989,
+      min: 0.989,
+      max: 0.989,
+      stations: 0,
+    },
   ],
 };
 
