@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     osrm_bounds: tuple[float, float, float, float] = (1.90, 41.30, 3.00, 42.15)
 
     @property
+    def database_configured(self) -> bool:
+        return bool(self.database_url or self.db_host.strip())
+
+    @property
     def sqlalchemy_url(self) -> str:
         """SQL Server through pyodbc. TrustServerCertificate accepts the container's self-signed certificate."""
         if self.database_url:

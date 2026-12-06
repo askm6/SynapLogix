@@ -1,7 +1,8 @@
-# Build context of backend/Dockerfile (the repository root): only the backend and the data it reads.
+# Root build context for the API and the combined Render image.
 *
 !backend
 !data
+!frontend
 
 # Local environments and caches.
 backend/.venv
@@ -9,3 +10,11 @@ backend/.venv
 **/*.pyc
 backend/.mypy_cache
 backend/.pytest_cache
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/*.local
+**/.env*
+**/*.bak
+**/*.osm.pbf

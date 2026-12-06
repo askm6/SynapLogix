@@ -328,6 +328,54 @@ python backend/scripts/verify_class_db.py    # optional: checks that it is the c
 
 The API answers at `http://localhost:8000` (its address opens `/docs`; `/health` reports the database). The image (`backend/Dockerfile`: Python 3.14 and Microsoft's ODBC Driver 18 for SQL Server) applies the migrations each time it starts, and runs one uvicorn process, because the optimization runs are queued in it. Until the class database is restored, it starts anyway and every endpoint answers `503`; once restored, no restart is needed. If the restore script cannot apply the migrations on your machine (they need the ODBC driver on the host), `docker compose restart api` applies them. `docker compose logs -f api` shows the API's log, and `docker compose exec api python -m pytest -q -p no:cacheprovider` runs the backend tests inside the container.
 
+### Single Docker web service on Render
+
+The Render image serves the real API client through Nginx. Use the
+repository root as the build context, `backend/Dockerfile` as the Dockerfile
+and `SYNAPLOGIX_IMAGE=render` as a non-secret environment variable.
+Render passes that setting as a Docker build argument. Keep the image's
+default Docker command. Nginx listens on Render's `PORT` (10000 by default)
+and proxies to a single Uvicorn process on the container loopback port 8000.
+
+| URL path | Purpose |
+|---|---|
+| `/datos`, `/mapa` and other application routes | React SPA, including direct visits and reloads |
+| `/api/docs` and `/api/openapi.json` | Swagger UI and OpenAPI with the public `/api` prefix |
+| `/api/live` | Render HTTP health check for the proxy and API process |
+| `/api/health` | SQL Server connection status for operators |
+| `/api/map/osrm-route` | Map geometry from the configured OSRM service |
+
+Build and run the variant locally before publishing:
+
+```powershell
+docker build -f backend/Dockerfile --build-arg SYNAPLOGIX_IMAGE=render -t synaplogix-render .
+docker run --rm -p 127.0.0.1:10000:10000 synaplogix-render
+```
+
+Open `http://127.0.0.1:10000/datos` and `/api/docs`. The process starts
+with missing dependencies. Real database operations return HTTP 503 when
+SQL Server is unconfigured. Requests for OSRM geometry or optimisation
+return HTTP 503 when OSRM is unconfigured. The Render image and the browser
+use the real API throughout.
+
+- Set `DATABASE_URL` (SQLAlchemy/pyodbc) or the existing SQL Server variables
+  `DB_HOST`, `MSSQL_PORT`, `DB_NAME`, `DB_USER` and `MSSQL_SA_PASSWORD`
+  at runtime. Use a SQL Server address reachable from the Render service
+  and the connection settings required by that server. Provision and migrate
+  the database separately. The Render process does not restore or migrate it.
+- Set `OSRM_HOST` and `OSRM_PORT` to the reachable OSRM service. Configure
+  `OSRM_BOUNDS` and `OSRM_MAX_LOCATIONS` to match its prepared graph and
+  table limit. Rendering the map and calculating distances use that same
+  destination service.
+
+Keep secrets in the runtime settings. The Docker build only needs the
+non-secret image selector. Render's Free plan can be used for a smoke
+check and sleeps when idle. A connected deployment depends on working
+SQL Server and OSRM endpoints and on sufficient resources for its workload.
+Keep one replica while the job queue is in memory, and deploy when no
+optimisations are queued or running. The root Compose workflow remains
+available for local development.
+
 To work on the API itself, run it on the host instead, with auto-reload; this needs the **ODBC Driver 18 (or 17) for SQL Server** on your machine:
 
 ```bash

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -28,6 +28,11 @@ def _session_factory() -> sessionmaker[Session]:
 
 def get_session() -> Iterator[Session]:
     """FastAPI dependency: one session per request, always closed."""
+    if not get_settings().database_configured:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "SQL Server is not configured", "field": None},
+        )
     session = _session_factory()()
     try:
         yield session

@@ -38,10 +38,11 @@ def error(status: int, message: str, field: str | None = None) -> JSONResponse:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Runs left queued or running by a previous process never finish: mark them as failed."""
-    try:
-        fail_interrupted_runs()
-    except SQLAlchemyError:
-        pass  # without a database the API still starts; /health reports it
+    if get_settings().database_configured:
+        try:
+            fail_interrupted_runs()
+        except SQLAlchemyError:
+            pass  # without a database the API still starts; /health reports it
     yield
 
 
@@ -114,9 +115,15 @@ async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse
 
 
 @app.get("/", include_in_schema=False)
-def root() -> RedirectResponse:
+def root(request: Request) -> RedirectResponse:
     """The API's address opens its interactive documentation."""
-    return RedirectResponse("/docs")
+    return RedirectResponse(f"{request.scope.get('root_path', '')}/docs")
+
+
+@app.get("/live", tags=["system"])
+def live() -> dict[str, str]:
+    """Report that the API process is serving requests."""
+    return {"status": "ok"}
 
 
 @app.get("/health", tags=["system"])

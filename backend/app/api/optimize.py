@@ -123,6 +123,16 @@ def optimize(
     Queues an optimization of a scenario with a saved fleet and returns its
     run_id at once.
     """
+    if (
+        request.distance_provider == "osrm"
+        and not get_settings().osrm_host.strip()
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "message": "OSRM is not configured", "field": "distance_provider",
+            },
+        )
     if scenarios.get(session, request.scenario_id) is None:
         raise _not_found(
             f"Unknown scenario {request.scenario_id}", "scenario_id"
@@ -155,6 +165,11 @@ _road_legs_adapter: TypeAdapter[list[RoadLeg]] = TypeAdapter(list[RoadLeg])
 def get_osrm_route(request: RoadRouteRequest) -> list[RoadLeg]:
     """Draw a sequence of stops using the configured OSRM car graph."""
     settings = get_settings()
+    if not settings.osrm_host.strip():
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "OSRM is not configured", "field": None},
+        )
     coordinates = ";".join(
         f"{lon:.7f},{lat:.7f}" for lat, lon in request.points
     )
