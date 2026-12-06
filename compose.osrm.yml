@@ -11,13 +11,14 @@ services:
         condition: service_started
 
   osrm:
-    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    image: "${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:v6.0.0}"
     command:
       - osrm-routed
       - --algorithm
       - ch
       - --threads
       - "4"
+      - "--mmap=${OSRM_MMAP:-false}"
       - --max-table-size
       - "${OSRM_TABLE_SIZE:-25}"
       - /data/experiment.osrm
@@ -27,3 +28,5 @@ services:
         target: /data
         read_only: true
     mem_limit: ${OSRM_SERVICE_MEMORY:-1536m}
+    memswap_limit: ${OSRM_SERVICE_MEMORY:-1536m}
+    cpus: 4.0

@@ -252,14 +252,48 @@ and replace `.osrm-local/compose.env` with
 `.osrm-local/compose.peninsula.env` in the start command. The preparation
 stores both graphs separately and clips the Spain extract with an offshore
 polygon that excludes the Canary and Balearic archipelagos and North African
-territories. The preparation budget is 25 GiB of disk and 12 GiB of
-Docker RAM. These are estimates for this workflow. The preflight checks
-this budget before the download. The available 3.7 GiB of Docker RAM left
-the mainland graph and the 262-point
-`GEN0003` matrix pending.
+territories.
 
-The script reuses a graph for identical inputs. Use `-RefreshMap` to fetch a
-new snapshot, then run `up -d` again to mount the selected graph.
+**Preparing a graph.** The script reports the map and its bounds,
+workspace free disk and Docker total and available RAM before downloading
+the map. The recommended mainland preparation budget is 25 GiB of free disk
+and 12 GiB of total Docker RAM, with at least 10 GiB available for the
+processing container. These estimates govern this workflow. A failed
+preflight means the machine misses that budget. It does not establish a
+hardware minimum for OSRM. Processing is limited to 10 GiB of memory with
+no swap, four CPUs and 120 minutes across the three stages. The script also
+stops processing if free workspace disk falls below 2 GiB. Downloading has
+a separate size and time limit. A failed run leaves the existing selection
+in place. Use `-RefreshMap` to fetch a new snapshot.
+
+**Reusing a graph.** On an authorised machine, run the preparation command
+above. Copy its output directory, including `manifest.json` and every
+`experiment.osrm*` graph file, to a new direct subdirectory of
+`.osrm-local/graphs/`. Supply the package through a source you trust.
+SHA-256 checks whether the files match the manifest. It does not establish
+who prepared the package. Install the same official OSRM image referenced
+by the manifest under the expected tag, then run:
+
+```powershell
+.\scripts\prepare-osrm.ps1 -Region Peninsula -GraphPath .osrm-local/graphs/peninsula-transfer
+```
+
+Adoption checks the manifest, the image digest and platform, the region,
+algorithm, profile and graph file hashes. It skips the PBF download and the
+preparation budget. The separate service check defaults to 4 GiB for the
+peninsula and 1.5 GiB for Catalonia. Use `-ServiceMemoryMiB` to set the
+budget for that check and the resulting Compose configuration. The
+peninsular service uses memory-mapped graph files. The service budget is a
+limit for this check, not a measured minimum or a capacity claim.
+
+For either path, a temporary OSRM instance opens the graph read-only and
+checks `/table` and `/route` on two known points. Only a successful check
+writes the region's Compose environment file. Running services are not
+restarted. Use `up -d` with that file to start serving the selected graph.
+This confirms basic service operation. Mainland coverage and the 262-point
+`GEN0003` matrix require separate validation. Existing graphs without the
+new file inventory can still run through their current Compose
+configuration. The transfer path requires a manifest with the inventory.
 
 The local HTTP service provides both `/table` and `/route`. The table
 uses distances in metres before conversion to kilometres in the comparison.
