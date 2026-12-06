@@ -117,6 +117,11 @@ export function ResultsPage() {
         <div className="flex flex-col gap-6">
           <KpiGrid detail={detail} />
           <div className="flex flex-col gap-2">
+            {detail.distance_source && (
+              <Notice tone="info">
+                {t('opt.distanceProvider')}: {t(`distance.${detail.distance_source.provider}`)}
+              </Notice>
+            )}
             {detail.message && <Notice tone="warn">{t(`res.msg.${detail.message}` as MessageKey)}</Notice>}
             {detail.validation_errors?.length === 0 && <Notice tone="ok">{t('res.validation')}</Notice>}
             {!!detail.validation_errors?.length && (

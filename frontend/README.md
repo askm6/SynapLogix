@@ -55,14 +55,14 @@ The map and the simulator have their own screen (`/mapa`), opened from Results o
 
 The simulator plays the trucks of a run in simulated time: play, pause, restart, speed (1 to 24 simulated hours per second) and a time slider. Each truck leaves Mataró at its departure time, reaches each stop at its estimated arrival and returns to Mataró. Between two points its position is interpolated linearly in time. The trucks move at the full frame rate on their own map pane, outside React. Each truck is a dark disc ringed in its route's colour with the Fleet screen's truck icon, an arrow pointing where it is heading and its truck number; the central depot in Mataró shows the SynapLogix app icon; the clock, the slider and the side panel refresh five times per second. The side panel shows, for each truck, its status, delivered stops, next stop, estimated arrival and expiry margin, in orange below 6 hours. Clicking a route, a truck or a table row selects it on the map.
 
-**Routes on the roads.** Every route is drawn on its real road path, and each truck of the simulator moves along that path (`src/lib/roads.ts`, `src/features/map/useRoadTimelines.ts`):
+**Map and distance provider.** A run computed with local OSRM shows dashed schematic legs in stop order, with an explicit notice. The browser skips public routing requests for these runs. For other runs, the map can show an illustrative road path (`src/lib/roads.ts`, `src/features/map/useRoadTimelines.ts`):
 
 - When the API returns a road `geometry` for a route (OSRM on the server), the map uses it.
 - Otherwise the browser asks the public OSRM servers (car profile on OpenStreetMap data: FOSSGIS at `routing.openstreetmap.de` first, the OSRM project's server if that one does not answer; free, no API key). The routes of a run are chained into as few requests as possible (up to 50 places each, since every route ends at the depot where the next one starts), sent one at a time, with pauses when a server answers 429. Each leg (depot → stop, stop → stop, stop → depot) comes from OSRM's own step geometry, so nothing is guessed.
 - The paths are kept in memory and in `localStorage` (`synaplogix.roads.v1:*`, simplified to 2 m), so each sequence of places is fetched once per browser.
 - A route appears on the map once its road path is known; a notice counts the routes still being drawn. If the servers cannot be reached, the notice says how many routes failed, those are drawn dashed between stops, and **Retry** asks again.
 - The kilometres, times and costs of the solution are still the solver's (Haversine × 1.25 in mock mode): the road path is used to draw the route and to place the truck, at the same fraction of the leg as the solver's time.
-- The public servers are meant for light use and block an address that sends too many requests. For production, run OSRM next to the API (Docker image `osrm/osrm-backend` with the Spain extract from Geofabrik) and return `geometry` in `RunDetail.routes`.
+- The public servers are meant for light use and can throttle requests. The displayed geometry never changes the run's distance provider, kilometres or costs.
 
 ## Visual style
 
@@ -214,9 +214,13 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 - **Unit (Vitest, `npm test`):** the mock solver against the Python core (PU-09 and S1 Clarke-Wright), import validation (PU-03, E5), the simulator model, the CSV export, the road paths (`lib/roads.test.ts`) and the API contract (`services/contract.test.ts`). `services/api/live.test.ts` runs the same client against the real backend when `VITE_LIVE_API` is set, and is skipped otherwise.
 - **Acceptance (Playwright, `npm run test:e2e`):** E1, daily planning (PA-01), and E5, a file with an unknown product (PA-05); and `e2e/screens.spec.ts`, which goes through every screen and action (navigation, language and theme; Data: scenarios, orders, generator, catalogue and the three imports; Fleet; Optimization, Results, exports, Map and simulator, Compare, deleting a run and resetting the demo) and fails if the page logs an error; and `e2e/layout.spec.ts`, which opens every screen at 320, 375, 768, 1280 and 1536 px and fails if anything sticks out of the window or out of its box (card, pane, button or link). All run against the dev server in mock mode.
 
-## Pending
+## Local Docker demo
 
-- **Docker.** A `Dockerfile` for the frontend and its service in `docker-compose.yml` (section 5.8). The backend is already containerized (`backend/Dockerfile`, service `api`), so the interface only needs to be built with `VITE_USE_MOCKS=false` and `VITE_API_URL` pointing at it.
+The frontend image builds in API mode. Nginx serves the app and forwards
+same-origin `/api` requests to `api:8000`. See the
+[local demo command](../README.md#local-demo-with-docker-compose).
+
+## Pending
 - **Bundle size in mock mode.** The S1 fixtures (about 300 KB) are part of the main bundle. With the real backend they could be loaded only when `VITE_USE_MOCKS=true`.
 
 ## Creators

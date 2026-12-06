@@ -58,7 +58,8 @@ export function MapPage() {
     [detail, destinations.data],
   );
 
-  const roads = useRoadTimelines(timelines);
+  const schematic = detail?.distance_source?.provider === 'osrm';
+  const roads = useRoadTimelines(timelines, !schematic);
 
   if (runs.isLoading) return <Spinner label={t('common.loading')} />;
   // A failed load is not the same as "no runs yet": say so instead of showing the empty state.
@@ -137,10 +138,13 @@ export function MapPage() {
         <Spinner label={t('common.loading')} />
       ) : (
         <div className="flex flex-col gap-3">
-          {roads.ready + roads.failed.size < roads.total && (
+          {timelines.length > 0 && (
+            <Notice tone="info">{t(schematic ? 'map.osrmSchematic' : 'map.illustrative')}</Notice>
+          )}
+          {!schematic && roads.ready + roads.failed.size < roads.total && (
             <Notice tone="info">{t('map.roadsLoading', { done: roads.ready, total: roads.total })}</Notice>
           )}
-          {roads.failed.size > 0 && (
+          {!schematic && roads.failed.size > 0 && (
             <Notice tone="warn">
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {t('map.roadsFailed', { n: roads.failed.size })}
@@ -158,7 +162,7 @@ export function MapPage() {
           <Simulator
             key={detail.run.run_id}
             timelines={roads.timelines}
-            failed={roads.failed}
+            failed={schematic ? new Set(timelines.map(({ route }) => route.route_id)) : roads.failed}
             destinations={destinations.data}
             selected={selected}
             onSelect={setSelected}

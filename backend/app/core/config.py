@@ -39,7 +39,11 @@ class Settings(BaseSettings):
     # Used only until the first successful reading (then the last reading is kept): diesel (Gasóleo A), EUR/L.
     fuel_reference_diesel_eur_l: float = 1.45
 
-    # Loopback OSRM and the coverage rectangle of the supplied local graph.
+    # Trusted deployment configuration, never supplied by an API caller.
+    osrm_host: str = "127.0.0.1"
+    osrm_max_locations: int = Field(default=25, ge=2, le=300)
+    osrm_timeout_s: float = Field(default=10, gt=0, le=30)
+    osrm_max_response_bytes: int = Field(default=262144, ge=1024, le=4194304)
     osrm_port: int = Field(default=5000, ge=1, le=65535)
     osrm_snap_limit_m: float = Field(default=100.0, gt=0, allow_inf_nan=False)
     osrm_bounds: tuple[float, float, float, float] = (1.90, 41.30, 3.00, 42.15)

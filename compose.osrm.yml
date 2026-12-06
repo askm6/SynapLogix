@@ -1,6 +1,15 @@
-name: synaplogix-osrm
-
 services:
+  api:
+    environment:
+      OSRM_HOST: osrm
+      OSRM_BOUNDS: ${OSRM_BOUNDS:-[1.90,41.30,3.00,42.15]}
+      OSRM_MAX_LOCATIONS: ${OSRM_TABLE_SIZE:-25}
+      OSRM_TIMEOUT_S: ${OSRM_TIMEOUT_S:-10}
+      OSRM_MAX_RESPONSE_BYTES: ${OSRM_MAX_RESPONSE_BYTES:-262144}
+    depends_on:
+      osrm:
+        condition: service_started
+
   osrm:
     image: ghcr.io/project-osrm/osrm-backend:v6.0.0
     command:
@@ -10,13 +19,11 @@ services:
       - --threads
       - "4"
       - --max-table-size
-      - "25"
+      - "${OSRM_TABLE_SIZE:-25}"
       - /data/experiment.osrm
-    ports:
-      - "127.0.0.1:5000:5000"
     volumes:
       - type: bind
         source: ${OSRM_GRAPH_DIR:?Run scripts/prepare-osrm.ps1 first}
         target: /data
         read_only: true
-    mem_limit: 1536m
+    mem_limit: ${OSRM_SERVICE_MEMORY:-1536m}

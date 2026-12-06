@@ -24,7 +24,7 @@ type Query = Record<string, string | number | undefined>;
 const TIMEOUT_MS = 30_000;
 
 function buildUrl(path: string, query?: Query): string {
-  const url = new URL(BASE_URL + path);
+  const url = new URL(BASE_URL + path, window.location.origin);
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }

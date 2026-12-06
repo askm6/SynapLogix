@@ -58,6 +58,24 @@ describe('route CSV export', () => {
 });
 
 describe('CSV result messages', () => {
+  it('exports road distance provenance from the API contract', () => {
+    const result = runDetailSchema.parse({
+      ...detail,
+      distance_source: {
+        provider: 'osrm',
+        profile: 'car',
+        data_origin: 'local_osrm',
+        matrix_sha256: 'abc',
+        snap_limit_m: 100,
+        max_displacement_m: 17.8,
+        data_version: null,
+      },
+    });
+    expect(routesCsv(result, [])).toContain('distance_provider;distance_profile');
+    expect(routesCsv(result, [])).toContain(';osrm;car\r\n');
+    expect(kpisCsv(result)).toContain('distance_matrix_sha256;abc\r\n');
+  });
+
   it.each([
     'approximate_distances',
     'fallback_reference',

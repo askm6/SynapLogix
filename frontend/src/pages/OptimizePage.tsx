@@ -20,6 +20,8 @@ import { keys, useCurrentFleet, useRun, useScenarios, useStartOptimization } fro
 import { useI18n } from '@/i18n';
 import { useUi } from '@/app/store';
 import type { Algorithm } from '@/types/entities';
+import type { DistanceProvider } from '@/types/api';
+import { USE_MOCKS } from '@/services';
 import { useQueryClient } from '@tanstack/react-query';
 
 const ALGORITHMS: Algorithm[] = ['clarke_wright', 'ortools', 'metaheuristic'];
@@ -33,6 +35,7 @@ export function OptimizePage() {
   const { scenarioId, setScenarioId, setRunId } = useUi();
   const start = useStartOptimization();
   const [algorithm, setAlgorithm] = useState<Algorithm>('metaheuristic');
+  const [provider, setProvider] = useState<DistanceProvider>('haversine');
   const [timeLimit, setTimeLimit] = useState(10);
   const [runId, setLocalRunId] = useState<string | null>(null);
   const run = useRun(runId);
@@ -48,6 +51,7 @@ export function OptimizePage() {
       fleet_id: fleet.data.fleet_id,
       algorithm,
       time_limit_s: timeLimit,
+      ...(!USE_MOCKS && { distance_provider: provider }),
     });
     setLocalRunId(response.run_id);
     setRunId(response.run_id);
@@ -102,6 +106,20 @@ export function OptimizePage() {
                   ))}
                 </Select>
               </Field>
+
+              {!USE_MOCKS && (
+                <Field label={t('opt.distanceProvider')} htmlFor="opt-distance-provider">
+                  <Select
+                    id="opt-distance-provider"
+                    value={provider}
+                    disabled={running}
+                    onChange={(e) => setProvider(e.target.value === 'osrm' ? 'osrm' : 'haversine')}
+                  >
+                    <option value="haversine">{t('distance.haversine')}</option>
+                    <option value="osrm">{t('distance.osrm')}</option>
+                  </Select>
+                </Field>
+              )}
 
               <fieldset className="flex flex-col gap-2" disabled={running}>
                 <legend className="mb-1.5 text-xs font-medium text-muted">{t('opt.algorithm')}</legend>
@@ -185,7 +203,9 @@ export function OptimizePage() {
                       </div>
                     </Notice>
                   )}
-                  {status === 'failed' && <Notice tone="danger">{t('opt.failed')}</Notice>}
+                  {status === 'failed' && (
+                    <Notice tone="danger">{run.data?.error ?? t('opt.failed')}</Notice>
+                  )}
                 </div>
               )}
               {start.isError && <Notice tone="danger">{t('opt.failed')}</Notice>}

@@ -3,5 +3,13 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+.env.*
+!.env.example
+/.mypy_cache/
+/backend/.mypy_cache/
+*.log
+*.bak
+*.mdf
+*.ldf
 
 /.osrm-local/

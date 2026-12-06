@@ -18,12 +18,13 @@ export interface RoadTimelines {
   retry: () => void;
 }
 
-export function useRoadTimelines(timelines: Timeline[]): RoadTimelines {
+export function useRoadTimelines(timelines: Timeline[], enabled = true): RoadTimelines {
   const [roads, setRoads] = useState<Map<string, RoadPath>>(new Map());
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let pending = new Map<string, RoadPath>();
     let flush: ReturnType<typeof setTimeout> | null = null;
@@ -63,11 +64,11 @@ export function useRoadTimelines(timelines: Timeline[]): RoadTimelines {
       controller.abort();
       if (flush) clearTimeout(flush);
     };
-  }, [timelines, attempt]);
+  }, [timelines, attempt, enabled]);
 
   const enriched = useMemo(
-    () => timelines.map((tl) => ({ ...tl, road: roads.get(tl.route.route_id) })),
-    [timelines, roads],
+    () => (enabled ? timelines.map((tl) => ({ ...tl, road: roads.get(tl.route.route_id) })) : timelines),
+    [timelines, roads, enabled],
   );
   const ready = enriched.filter((tl) => tl.road).length;
   const retry = useCallback(() => {

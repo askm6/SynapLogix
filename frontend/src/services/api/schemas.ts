@@ -81,7 +81,23 @@ const routeDetailSchema = routeSchema.extend({
   geometry: z.array(z.tuple([z.number(), z.number()])).optional(),
 });
 
+const distanceSourceSchema = z.discriminatedUnion('provider', [
+  z.object({ provider: z.literal('haversine'), factor: z.number().positive() }),
+  z.object({ provider: z.literal('fixed_matrix'), matrix_sha256: z.string() }),
+  z.object({
+    provider: z.literal('osrm'),
+    profile: z.literal('car'),
+    data_origin: z.enum(['fixture', 'local_osrm']),
+    matrix_sha256: z.string(),
+    snap_limit_m: z.number().positive(),
+    max_displacement_m: z.number().nonnegative(),
+    data_version: z.string().nullable(),
+  }),
+]);
+
 export const runDetailSchema = z.object({
+  distance_source: distanceSourceSchema.optional(),
+  error: z.string().optional(),
   run: runSchema,
   status: runStatusSchema,
   progress: z.number().min(0).max(1),

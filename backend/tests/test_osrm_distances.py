@@ -15,6 +15,41 @@ from synaplogix.data import DEPOT
 from synaplogix.models import Destination
 
 
+def test_262_point_table_preserves_directions_and_kilometres():
+    points = {
+        DEPOT: Destination(DEPOT, "Depot", 41.5381, 2.4447),
+        **{
+            f"T{i:03d}": Destination(
+                f"T{i:03d}", "Synthetic point", 41.55 + i * 0.0001, 2.44,
+            )
+            for i in range(261)
+        },
+    }
+
+    def table(path: str) -> object:
+        coords = path.split("/")[4].split("?")[0].split(";")
+        waypoints = [
+            {"location": [float(x) for x in point.split(",")], "distance": 0}
+            for point in coords
+        ]
+        assert len(set(coords)) == len(coords) == 262
+        return {
+            "code": "Ok", "sources": waypoints, "destinations": waypoints,
+            "distances": [
+                [0 if i == j else 1500 + i * 7 + j for j in range(262)]
+                for i in range(262)
+            ],
+        }
+
+    provider = prepare_osrm_provider(
+        points, table, data_origin="fixture", max_locations=300,
+    )
+    matrix = provider.build(points)
+    assert len(matrix) == 68_644
+    assert matrix[DEPOT, "T000"] == 1.501
+    assert matrix["T000", DEPOT] == 1.507
+
+
 @pytest.fixture
 def scenario() -> tuple[Problem, dict[str, Any]]:
     fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
