@@ -164,7 +164,7 @@ cd backend
 python -m venv .venv                 # optional: a virtual environment (ignored by Git)
 .venv/Scripts/activate               # Windows; on macOS or Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python -m pytest -q                  # unit tests (database tests are skipped without SQL Server)
+python -m pytest -q                  # unit tests, with the application database disabled
 python -m mypy app synaplogix tests migrations --ignore-missing-imports   # type check (no errors)
 python measure_coverage.py           # line coverage of the calculation core
 python benchmark.py                  # scenarios S1-S3 and scalability, with the three algorithms (about 8 minutes)
@@ -326,7 +326,30 @@ python backend/scripts/restore_class_db.py   # first time only: restores BDIADel
 python backend/scripts/verify_class_db.py    # optional: checks that it is the complete and correct class database
 ```
 
-The API answers at `http://localhost:8000` (its address opens `/docs`; `/health` reports the database). The image (`backend/Dockerfile`: Python 3.14 and Microsoft's ODBC Driver 18 for SQL Server) applies the migrations each time it starts, and runs one uvicorn process, because the optimization runs are queued in it. Until the class database is restored, it starts anyway and every endpoint answers `503`; once restored, no restart is needed. If the restore script cannot apply the migrations on your machine (they need the ODBC driver on the host), `docker compose restart api` applies them. `docker compose logs -f api` shows the API's log, and `docker compose exec api python -m pytest -q -p no:cacheprovider` runs the backend tests inside the container.
+The API answers at `http://localhost:8000` (its address opens `/docs`; `/health` reports the database). The image (`backend/Dockerfile`: Python 3.14 and Microsoft's ODBC Driver 18 for SQL Server) applies the migrations each time it starts, and runs one uvicorn process, because the optimization runs are queued in it. Until the class database is restored, it starts anyway and every endpoint answers `503`; once restored, no restart is needed. If the restore script cannot apply the migrations on your machine (they need the ODBC driver on the host), `docker compose restart api` applies them. `docker compose logs -f api` shows the API's log.
+
+#### Run the backend suite against disposable SQL Server
+
+With Docker Desktop running and the SQL Server 2022 image available, run
+from the repository root.
+
+```powershell
+python scripts/test-backend-isolated.py
+# For a backup outside this checkout, supply --backup <path-to-class-backup>.
+```
+
+The runner mounts the original class backup read-only, restores it as
+`SynapLogixTests` in a disposable SQL Server and applies Alembic before
+pytest. It creates a private Docker network without published ports, passes
+its own database settings and removes its containers and network when done.
+Regular pytest runs disable the application database before the test client
+starts. The optional live OSRM test still needs a separate local graph.
+
+The three class catalogue/scenario tests, the two catalogue import count
+tests and the unknown-`GEN0001` check assume the original catalogue and no
+extra scenarios. In the previous validation, 183 passed and those six
+failed on a copy of the demo database. A separate targeted rerun of the
+six passed with the clean baseline.
 
 ### Single Docker web service on Render
 
@@ -458,7 +481,7 @@ cd backend
 uvicorn app.main:app --reload        # http://localhost:8000/health and /docs
 ```
 
-If port 8000 is taken on your machine, set `API_PORT=8001` in `.env` for the container, or start uvicorn with `--port 8001`, and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. Tests marked as database tests are skipped when SQL Server is not running. With the API running, `frontend/src/services/api/live.test.ts` checks it against the interface's own client (every endpoint and flow, each response validated with the interface's schemas): `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` from `frontend/` (it leaves the database as it was). On Windows, `127.0.0.1` avoids a short delay that `localhost` adds to every new connection from scripts, because uvicorn listens on IPv4 only.
+If port 8000 is taken on your machine, set `API_PORT=8001` in `.env` for the container, or start uvicorn with `--port 8001`, and set `VITE_API_URL=http://localhost:8001` in `frontend/.env`. For read-only frontend contract checks, run `VITE_LIVE_API=1 VITE_API_URL=http://127.0.0.1:8000 npx vitest run src/services/api/live.test.ts` from `frontend/` in a POSIX shell, or set those variables with `$env:` in PowerShell. Write cases require `VITE_LIVE_API_WRITE=1` and an explicitly prepared loopback API serving the disposable `SynapLogixTests` database. On Windows, `127.0.0.1` avoids a short delay that `localhost` adds to every new connection from scripts, because uvicorn listens on IPv4 only.
 
 ### Web interface
 

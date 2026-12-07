@@ -1,10 +1,11 @@
 """API and database setup.
 
-Tests marked `db` need the SQL Server container with BDIADelivery restored (database/README.md); they are
-skipped, not failed, when it is not running, so the core tests still run anywhere.
+Tests marked `db` run against the disposable SQL Server started by
+scripts/test-backend-isolated.py. The unit tests run without that database.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from urllib.parse import unquote_plus
 
@@ -21,15 +22,21 @@ from app.main import app
 
 
 def database_available() -> bool:
+    if os.getenv("SYNAPLOGIX_TEST_SQL") != "1":
+        return False
     try:
         with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
-        return True
-    except SQLAlchemyError:
-        return False
+            database = connection.execute(text("SELECT DB_NAME()")).scalar_one()
+    except SQLAlchemyError as exc:
+        raise pytest.UsageError("The isolated SQL test database is unavailable.") from exc
+    if database != "SynapLogixTests":
+        raise pytest.UsageError("SQL tests require the SynapLogixTests database.")
+    return True
 
 
-db = pytest.mark.skipif(not database_available(), reason="SQL Server with BDIADelivery is not running")
+db = pytest.mark.skipif(
+    not database_available(), reason="requires scripts/test-backend-isolated.py"
+)
 
 
 @pytest.fixture
@@ -73,7 +80,7 @@ def test_health_reports_an_unreachable_database(client: TestClient):
 def test_health_with_the_class_database(client: TestClient):
     body = client.get("/health").json()
     assert body["status"] == "ok"
-    assert body["database"]["name"] == "BDIADelivery"
+    assert body["database"]["name"] == "SynapLogixTests"
     tables = body["database"]["tables"]
     assert set(tables) == set(CLASS_TABLES + APP_TABLES)
     assert all(tables[table] > 0 for table in CLASS_TABLES)
