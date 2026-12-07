@@ -2,19 +2,19 @@
  * Contract test against the real backend: the interface's own HTTP client (which validates every response
  * with schemas.ts) calls every endpoint of the FastAPI backend and every flow the screens use.
  *
- * Skipped unless VITE_LIVE_API is set. With the backend and SQL Server running:
+ * Read-only checks are enabled with VITE_LIVE_API=1:
  *   VITE_LIVE_API=1 VITE_API_URL=http://localhost:8000 npx vitest run src/services/api/live.test.ts
  *
- * It only creates what it can delete again through the API (a generated scenario, an imported scenario and
- * their runs), so the database is left as it was. It reads the fleet but does not save one, because a saved
- * fleet becomes the current one and the API has no way to delete it.
+ * The write cases also require VITE_LIVE_API_WRITE=1 and a loopback API
+ * whose health endpoint identifies the disposable SynapLogixTests database.
  */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError } from './client';
 import { httpApi as api } from './index';
 import type { Algorithm, RunDetail } from '@/types/api';
 
-const LIVE = Boolean(import.meta.env.VITE_LIVE_API);
+const LIVE = import.meta.env.VITE_LIVE_API === '1';
+const WRITE = import.meta.env.VITE_LIVE_API_WRITE === '1';
 const created: string[] = [];
 
 async function finished(runId: string, timeoutMs = 60_000): Promise<RunDetail> {
@@ -41,6 +41,19 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
 }
 
 describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
+  beforeAll(async () => {
+    if (!WRITE) return;
+    const url = new URL(import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000');
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+      throw new Error('Write tests require a loopback API on the disposable SQL Server.');
+    }
+    const health = await fetch(url.href.replace(/\/$/, '') + '/health', { redirect: 'error' });
+    const status = await health.json();
+    if (!health.ok || status.database?.name !== 'SynapLogixTests') {
+      throw new Error('Write tests require the disposable SynapLogixTests database.');
+    }
+  });
+
   afterAll(async () => {
     for (const scenarioId of created) await api.scenarios.remove(scenarioId).catch(() => undefined);
   });
@@ -89,7 +102,7 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
     expect(fuel.fuels[0]).toMatchObject({ code: 'gasoleo_a', average: fuel.diesel_eur_l });
   });
 
-  it('generates a scenario and optimizes it with the three algorithms', async () => {
+  it.skipIf(!WRITE)('generates a scenario and optimizes it with the three algorithms', async () => {
     const scenario = await api.scenarios.generate({
       name: 'Live contract test',
       n_orders: 40,
@@ -133,7 +146,7 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
     }
   });
 
-  it('imports orders into a scenario and reports invalid rows like the import screen', async () => {
+  it.skipIf(!WRITE)('imports orders into a scenario and reports invalid rows like the import screen', async () => {
     const [products, destinations] = await Promise.all([api.products.list(), api.destinations.list()]);
     const product = products[6].product_id;
     const destination = destinations[25].destination_id;
@@ -162,7 +175,7 @@ describe.skipIf(!LIVE)('live backend', { timeout: 180_000 }, () => {
     ]);
   });
 
-  it('answers errors in the contract format', async () => {
+  it.skipIf(!WRITE)('answers errors in the contract format', async () => {
     const unknown = await rejection(api.orders.list('NOPE'));
     expect([unknown.status, unknown.field]).toEqual([404, 'scenario_id']);
     const invalid = await rejection(
