@@ -345,15 +345,26 @@ and proxies to a single Uvicorn process on the container loopback port 8000.
 | `/api/health` | SQL Server connection status for operators |
 | `/api/map/osrm-route` | Map geometry from the configured OSRM service |
 
-Build and run the variant locally before publishing:
+The Render proxy requires HTTP Basic authentication on every route except
+the exact `/api/live` health endpoint. Before deploying, create the
+`synaplogix-demo.htpasswd` secret file in Render's Environment settings.
+Use a single bcrypt entry for the `demo` user (`htpasswd -nB demo` prompts
+for the password). Render mounts the file at
+`/etc/secrets/synaplogix-demo.htpasswd`. Keep the production credential in
+Render's secrets and share the password through the team's private channel.
+The image exits at startup if the secret file is missing or malformed.
+
+Build and run the variant locally with a throwaway bcrypt test credential.
 
 ```powershell
 docker build -f backend/Dockerfile --build-arg SYNAPLOGIX_IMAGE=render -t synaplogix-render .
-docker run --rm -p 127.0.0.1:10000:10000 synaplogix-render
+docker run --rm -p 127.0.0.1:10000:10000 --mount "type=bind,source=$testCredentialFile,target=/etc/secrets/synaplogix-demo.htpasswd,readonly" synaplogix-render
 ```
 
-Open `http://127.0.0.1:10000/datos` and `/api/docs`. The process starts
-with missing dependencies. Real database operations return HTTP 503 when
+`$testCredentialFile` is the absolute path to the disposable test file.
+Open `http://127.0.0.1:10000/datos` and `/api/docs`, and sign in as `demo`.
+The process can start with SQL Server and OSRM unavailable.
+Real database operations return HTTP 503 when
 SQL Server is unconfigured. Requests for OSRM geometry or optimisation
 return HTTP 503 when OSRM is unconfigured. The Render image and the browser
 use the real API throughout.

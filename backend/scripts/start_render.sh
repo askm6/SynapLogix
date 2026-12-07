@@ -8,6 +8,15 @@ if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] ||
     exit 1
 fi
 
+# Render mounts this file at runtime. Never start the public proxy without it.
+demo_credentials=/etc/secrets/synaplogix-demo.htpasswd
+if [[ ! -f $demo_credentials || ! -r $demo_credentials ]] ||
+    [[ $(awk 'END { print NR }' "$demo_credentials") != 1 ]] ||
+    ! LC_ALL=C grep -Eq '^demo:\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$' "$demo_credentials"; then
+    echo "Missing or invalid Render demo credential file." >&2
+    exit 1
+fi
+
 runtime_dir=$(mktemp -d)
 api_pid=''
 nginx_pid=''
@@ -22,14 +31,32 @@ trap cleanup EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-# Reuse the local proxy and SPA fallback. Keep API redirects relative to Render.
+# Reuse the local proxy and SPA fallback. The API root generates the relative
+# docs redirect after Nginx has authenticated the request.
 sed -e "s/listen 8080;/listen 0.0.0.0:$port;/" \
-    -e '/^[[:space:]]*location \/api\/ {/i\
-    location = /api { absolute_redirect off; return 307 /api/docs; }\
-    location = /api/ { absolute_redirect off; return 307 /api/docs; }
-' \
-    -e 's|proxy_pass http://api:8000/;|proxy_pass http://127.0.0.1:8000/; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $public_scheme;|' \
+    -e "/^server {/a\    include $runtime_dir/access.conf;" \
+    -e 's|proxy_pass http://api:8000/;|proxy_pass http://127.0.0.1:8000/; proxy_set_header Host $http_host; proxy_set_header X-Forwarded-Proto $public_scheme; proxy_set_header Authorization "";|' \
     /etc/nginx/synaplogix-server.conf > "$runtime_dir/server.conf"
+cat > "$runtime_dir/access.conf" <<EOF
+auth_basic "SynapLogix demo";
+auth_basic_user_file $demo_credentials;
+
+location = /api/live {
+    auth_basic off;
+    proxy_pass http://127.0.0.1:8000/live;
+    proxy_set_header Authorization "";
+}
+
+location = /api {
+    proxy_pass http://127.0.0.1:8000/;
+    proxy_set_header Authorization "";
+}
+
+location = /api/ {
+    proxy_pass http://127.0.0.1:8000/;
+    proxy_set_header Authorization "";
+}
+EOF
 cat > "$runtime_dir/nginx.conf" <<EOF
 daemon off;
 worker_processes 1;
