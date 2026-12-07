@@ -56,6 +56,17 @@ EOF
 # The deployed database is provisioned and migrated separately.
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --root-path /api &
 api_pid=$!
+
+# Uvicorn binds after application startup. Open the public port only then.
+deadline=$(( SECONDS + 60 ))
+until ( : >/dev/tcp/127.0.0.1/8000 ) 2>/dev/null; do
+    if ! kill -0 "$api_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+        echo "Uvicorn did not become ready before starting Nginx." >&2
+        exit 1
+    fi
+    sleep 0.2
+done
+
 nginx -c "$runtime_dir/nginx.conf" &
 nginx_pid=$!
 
