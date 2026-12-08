@@ -18,7 +18,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import TypeAdapter
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.fleet import fleet_id, parse_fleet_id
@@ -110,11 +110,38 @@ def _find(session: Session, run_id: str) -> Ejecucion:
     return row
 
 
+def _check_active_runs(session: Session) -> None:
+    """Refuse a new run while the configured number of runs is still pending."""
+    limit = get_settings().max_active_runs
+    if limit is None:
+        return
+    active = session.scalar(
+        select(func.count())
+        .select_from(Ejecucion)
+        .where(Ejecucion.Estado.in_(("queued", "running")))
+    )
+    if (active or 0) >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "message": "Too many optimizations in progress, try again in a moment",
+                "field": None,
+            },
+            headers={"Retry-After": "30"},
+        )
+
+
 @router.post(
     "/optimize",
     response_model=OptimizeResponse,
     status_code=202,
-    responses=NOT_FOUND,
+    responses={
+        **NOT_FOUND,
+        429: {
+            "model": dict[str, ErrorDetail],
+            "description": "Too many optimizations queued or running",
+        },
+    },
 )
 def optimize(
     request: OptimizeRequest, session: SessionDep
@@ -133,6 +160,7 @@ def optimize(
                 "message": "OSRM is not configured", "field": "distance_provider",
             },
         )
+    _check_active_runs(session)
     if scenarios.get(session, request.scenario_id) is None:
         raise _not_found(
             f"Unknown scenario {request.scenario_id}", "scenario_id"

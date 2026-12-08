@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # A complete SQLAlchemy URL overrides the fields above (CI, another server).
     database_url: str | None = Field(default=None, repr=False)
     cors_origins: str = "http://localhost:5173,http://localhost:5174"
+    # Optimizations queued or running at once before POST /optimize answers 429. None means no limit; the public
+    # Render demo sets it so that nobody can fill the single worker's queue.
+    max_active_runs: int | None = Field(default=None, ge=1)
 
     # Fuel prices of Mataró (the depot, where the trucks refuel): the official REST service of the Ministry for
     # the Ecological Transition (Geoportal de Gasolineras), read at most every fuel_refresh_minutes.

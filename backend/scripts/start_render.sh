@@ -53,6 +53,10 @@ http {
 }
 EOF
 
+# The demo is public: keep at most two optimizations pending on the single
+# worker unless the service sets its own limit.
+export MAX_ACTIVE_RUNS=${MAX_ACTIVE_RUNS:-2}
+
 # The deployed database is provisioned and migrated separately.
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --root-path /api &
 api_pid=$!
