@@ -24,6 +24,7 @@ that a requirement has been confirmed.
 | DEC-10 | Database engine | The class database BDIADelivery on SQL Server 2022 replaces the PostgreSQL database planned in the P1 report. | Confirmed |
 | DEC-11 | Clock of the application | All times are Mataró local times (Europe/Madrid, CET/CEST), and plans are made from the current time. | Confirmed |
 | DEC-12 | Costs | The cost of a run is the diesel its trucks burn at the price in Mataró; sales and profit come from the orders served. | Confirmed |
+| DEC-13 | Distances | Runs use Haversine × 1.25 by default; OSRM road distances are optional and every run records its provider. | Confirmed |
 
 ## Recording a confirmed decision
 
@@ -188,3 +189,22 @@ Status: accepted input alternatives verified; implementation approach pending.
   `backend/app/api/fuel.py`, `backend/app/optim/runs.py`, the Fleet, Home, Results and Compare screens, the
   CSV exports and the mock solver.
 - **Confirmation date:** 2026-12-04.
+
+### DEC-13 — Distances between points
+
+- **Decision ID:** DEC-13
+- **Source:** team review, 2026-12-08.
+- **Agreed interpretation:** the default distance between two points is the great-circle (Haversine)
+  distance × 1.25, an estimate of the extra length of the road. It needs no external service and covers
+  every mainland destination. Road distances from OSRM (car profile) are an option per run
+  (`"distance_provider": "osrm"`). They are not the default because a graph for all of mainland Spain needs
+  about 25 GiB of disk and 12 GiB of Docker memory to prepare, which a usual laptop or the free Render plan
+  does not have, and the small Catalonia graph accepts only 25 points. A run never switches provider after a
+  failure, and it stores the provider that produced its kilometres (`distance_source`), shown in the results
+  and the CSV export. Neither provider validates truck height, weight or access restrictions.
+- **Acceptance example:** a run requested without `distance_provider` is computed with Haversine × 1.25 and
+  its result reports the message `approximate_distances`; the same run with `"osrm"` and no OSRM service
+  configured answers `503` instead of falling back.
+- **Affected implementation:** `backend/app/optim/distances.py`, `backend/app/optim/osrm_distances.py`,
+  `backend/app/api/optimize.py`, the Optimization and Results screens, [road-distances.md](road-distances.md).
+- **Confirmation date:** 2026-12-08.

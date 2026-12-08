@@ -218,7 +218,7 @@ With `VITE_USE_MOCKS=true` the app works on its own:
 
 The frontend image builds in API mode. Nginx serves the app and forwards
 same-origin `/api` requests to `api:8000`. See the
-[local demo command](../README.md#local-demo-with-docker-compose).
+[local demo command](../docs/road-distances.md#local-demo-with-docker-compose).
 
 ## Pending
 - **Bundle size in mock mode.** The S1 fixtures (about 300 KB) are part of the main bundle. With the real backend they could be loaded only when `VITE_USE_MOCKS=true`.
