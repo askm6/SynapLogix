@@ -11,7 +11,9 @@ The frontend documentation, including the API contract the backend has to implem
 | Document | Content |
 |----------|---------|
 | [requirements.md](requirements.md) | Project requirements and acceptance criteria |
-| [decisions.md](decisions.md) | Scope and business-rule decisions (DEC-01 to DEC-12) |
+| [decisions.md](decisions.md) | Scope and business-rule decisions (DEC-01 to DEC-13) |
+| [road-distances.md](road-distances.md) | Optional OSRM road distances: providers, local graphs and their resource budget |
+| [render.md](render.md) | The public demo on Render: image, settings, database copy and the limit on pending optimizations |
 | [data/schema-mapping.md](data/schema-mapping.md) | Mapping of the class database to the application model |
 | [diagrams/](diagrams/) | Figures 1 to 4 of the report: Graphviz sources (`.dot`), the scalability chart drawn from `backend/benchmark_results.json`, SVG and PNG |
 | [../database/README.md](../database/README.md) | The database: BDIADelivery on SQL Server 2022, its tables, sources and verification |

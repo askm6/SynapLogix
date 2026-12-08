@@ -10,6 +10,8 @@ import time
 from collections.abc import Iterator
 
 import pytest
+from app.api import optimize as optimize_api
+from app.core.config import get_settings
 from app.db.session import get_engine
 from app.main import app
 from app.optim import runs
@@ -455,6 +457,37 @@ def test_invalid_requests_are_rejected(
         response.status_code == status
         and response.json()["detail"]["field"] == field
     )
+
+
+@db
+def test_a_full_queue_is_a_429(
+    client: TestClient,
+    restore_runs: None,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """The public demo caps pending runs so nobody can fill the worker."""
+    with get_engine().begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO Ejecuciones (IdEscenario, IdFlota, Algoritmo,"
+                " LimiteTiempoS, Estado) VALUES ('BDIA', 1, 'ortools', 5,"
+                " 'running')"
+            )
+        )
+    limited = get_settings().model_copy(update={"max_active_runs": 1})
+    monkeypatch.setattr(optimize_api, "get_settings", lambda: limited)
+    response = client.post(
+        "/optimize",
+        json={
+            "scenario_id": "BDIA",
+            "fleet_id": "F001",
+            "algorithm": "clarke_wright",
+            "time_limit_s": 2,
+        },
+    )
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "30"
+    assert response.json()["detail"]["field"] is None
 
 
 @db

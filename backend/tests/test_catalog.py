@@ -93,6 +93,7 @@ def test_order_lines_keep_repeated_products_apart(client: TestClient):
     assert sum(line["quantity"] for line in lines) == 819_617
 
 
+@db
 @pytest.mark.parametrize("path", ["/orders", "/orders/lines"])
 def test_unknown_scenario_is_a_404_with_the_field(client: TestClient, path: str):
     response = client.get(path, params={"scenario_id": "NOPE"})
@@ -100,5 +101,6 @@ def test_unknown_scenario_is_a_404_with_the_field(client: TestClient, path: str)
     assert response.json() == {"detail": {"message": "Unknown scenario NOPE", "field": "scenario_id"}}
 
 
+@db
 def test_scenario_id_is_required(client: TestClient):
     assert client.get("/orders").status_code == 422
