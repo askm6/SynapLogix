@@ -25,6 +25,7 @@ const SCREENS = [
   '/resultados',
   '/mapa',
   '/comparar',
+  '/metodo',
 ];
 
 /** Elements outside the window or outside the box that contains them, described for the failure message. */
@@ -56,7 +57,12 @@ function layoutProblems(page: Page): Promise<string[]> {
         if (!visible(el) || contained(el, box)) continue;
         if (['absolute', 'fixed'].includes(getComputedStyle(el).position)) continue;
         const r = el.getBoundingClientRect();
-        if (r.left < b.left - 1.5 || r.right > b.right + 1.5 || r.top < b.top - 1.5 || r.bottom > b.bottom + 1.5) {
+        if (
+          r.left < b.left - 1.5 ||
+          r.right > b.right + 1.5 ||
+          r.top < b.top - 1.5 ||
+          r.bottom > b.bottom + 1.5
+        ) {
           problems.push(`${describe(el)} sticks out of ${describe(box)}`);
           break;
         }

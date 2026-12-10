@@ -13,7 +13,10 @@ import { naiveMs } from '@/lib/clock';
 export const DEPOT = 'D000';
 export const ROAD_FACTOR = 1.25; // ERR-06 fallback: Haversine x road factor
 const EARTH_RADIUS_KM = 6371.0088;
-const TRUCK_WEIGHT = 100_000; // fixed cost per truck: fewer trucks always beats fewer km
+export const TRUCK_WEIGHT = 100_000; // fixed cost per truck: fewer trucks always beats fewer km
+/** Simulated annealing: starting temperature and cooling factor per iteration (Python: t0, cooling). */
+export const SA_T0 = 2000;
+export const SA_COOLING = 0.9995;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -119,7 +122,7 @@ export function buildInstance(input: SolverInput): Instance {
 }
 
 /** Elapsed hours to drive `drivingHours` with one driver (Regulation (EC) 561/2006), or the same hours without a limit. */
-export function withRestBreaks(fleet: FleetConfig, drivingHours: number): number {
+export function withRestBreaks(fleet: Pick<FleetConfig, 'max_driving_hours'>, drivingHours: number): number {
   const max = fleet.max_driving_hours;
   if (max == null) return drivingHours;
   const days = Math.floor(drivingHours / max);
@@ -244,7 +247,7 @@ export function simulatedAnnealing(
   let current = TRUCK_WEIGHT * routes.length + km.reduce((a, b) => a + b, 0);
   let best = current;
   let bestRoutes = routes.map((r) => [...r]);
-  let t = 2000;
+  let t = SA_T0;
   const start = now();
   const end = start + seconds * 1000;
   let iterations = 0;
@@ -320,7 +323,7 @@ export function simulatedAnnealing(
         }
       }
     }
-    t *= 0.9995;
+    t *= SA_COOLING;
   }
   onProgress?.(1);
   return bestRoutes;

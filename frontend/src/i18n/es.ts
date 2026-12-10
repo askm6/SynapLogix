@@ -13,6 +13,7 @@ export const es = {
   'nav.results': 'Resultados',
   'nav.map': 'Mapa',
   'nav.compare': 'Comparar',
+  'nav.method': 'Método',
 
   'topbar.mock': 'Modo demo',
   'topbar.mockHint':

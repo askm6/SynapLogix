@@ -49,6 +49,7 @@ test('navigation, language and theme on every screen', async ({ page }) => {
     ['Resultados', 'Resultados'],
     ['Mapa', 'Mapa y simulador'],
     ['Comparar', 'Comparar'],
+    ['Método', 'Cómo se calculan las rutas'],
     ['Inicio', 'Panel de control'],
   ];
   for (const [link, title] of screens) {
@@ -182,7 +183,14 @@ test('Optimization, Results, Map and Compare (CU-05 to CU-08)', async ({ page })
   // Results: KPIs, validator, routes with their stops, infeasible orders and both CSV exports.
   await page.getByRole('button', { name: 'Ver resultados' }).click();
   await expect(page).toHaveURL(/\/resultados\/RUN/);
-  const kpiLabels = ['Camiones', 'Km totales', 'Gasóleo consumido', 'Coste de combustible', 'Ventas', 'Beneficio'];
+  const kpiLabels = [
+    'Camiones',
+    'Km totales',
+    'Gasóleo consumido',
+    'Coste de combustible',
+    'Ventas',
+    'Beneficio',
+  ];
   for (const kpi of [...kpiLabels, 'Ocupación media', 'Pedidos servidos'])
     await expect(page.getByText(kpi, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/Validación: ninguna ruta supera/)).toBeVisible();

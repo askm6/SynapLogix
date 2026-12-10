@@ -55,6 +55,10 @@ export const router = createBrowserRouter([
             path: 'comparar',
             lazy: page(() => import('@/pages/ComparePage').then((m) => ({ default: m.ComparePage }))),
           },
+          {
+            path: 'metodo',
+            lazy: page(() => import('@/pages/MethodPage').then((m) => ({ default: m.MethodPage }))),
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

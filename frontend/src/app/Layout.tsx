@@ -11,6 +11,7 @@ import {
   Moon,
   RotateCcw,
   Route,
+  Sigma,
   Sun,
   Truck,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ const NAV: { to: string; key: MessageKey; icon: typeof Home }[] = [
   { to: '/resultados', key: 'nav.results', icon: BarChart3 },
   { to: '/mapa', key: 'nav.map', icon: MapIcon },
   { to: '/comparar', key: 'nav.compare', icon: GitCompare },
+  { to: '/metodo', key: 'nav.method', icon: Sigma },
 ];
 
 export function Layout() {
@@ -137,7 +139,11 @@ export function Layout() {
               aria-label={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
               title={theme === 'dark' ? t('topbar.toLight') : t('topbar.toDark')}
             >
-              {theme === 'dark' ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+              {theme === 'dark' ? (
+                <Sun className="size-4" aria-hidden />
+              ) : (
+                <Moon className="size-4" aria-hidden />
+              )}
             </button>
           </div>
         </header>
