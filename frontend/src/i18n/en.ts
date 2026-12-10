@@ -12,6 +12,7 @@ export const en: Record<MessageKey, string> = {
   'nav.results': 'Results',
   'nav.map': 'Map',
   'nav.compare': 'Compare',
+  'nav.method': 'Method',
 
   'topbar.mock': 'Demo mode',
   'topbar.mockHint':
